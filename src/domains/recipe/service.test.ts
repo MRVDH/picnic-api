@@ -1,17 +1,21 @@
 import { RecipeService } from "./service";
 import HttpClient from "../../http-client";
 import { PageClient } from "../../pages/page-client";
+import type { CatalogService } from "../catalog/service";
+import { ProductNotFoundError } from "../../errors/product-not-found-error";
 
 const mockFetch = jest.fn();
 global.fetch = mockFetch;
+const getProduct = jest.fn();
 
 let recipe: RecipeService;
 
 beforeEach(() => {
   mockFetch.mockReset();
   mockFetch.mockResolvedValue({ ok: true, body: {}, text: () => Promise.resolve(JSON.stringify({})) });
+  getProduct.mockReset();
   const http = new HttpClient({ authKey: "initial-auth-key" });
-  recipe = new RecipeService(http, new PageClient(http));
+  recipe = new RecipeService(http, new PageClient(http), { getProduct } as unknown as CatalogService);
 });
 
 describe("RecipeService", () => {
@@ -148,7 +152,7 @@ describe("RecipeService", () => {
       units.push({ ...units[0], ingredient_id: "second", selling_unit_id: "second" }, { ...units[0], ingredient_id: "duplicate" });
       const resolvers: Array<(value: unknown) => void> = [];
       mockFetch.mockResolvedValueOnce(response(data));
-      mockFetch.mockImplementation(
+      getProduct.mockImplementation(
         () =>
           new Promise((resolve) => {
             resolvers.push(resolve);
@@ -158,21 +162,21 @@ describe("RecipeService", () => {
       // Wait for the async details parse, while both product requests remain unresolved.
       for (let i = 0; i < 20 && resolvers.length < 2; i++) await Promise.resolve();
       expect(resolvers).toHaveLength(2);
-      expect(mockFetch).toHaveBeenCalledTimes(3);
-      resolvers.forEach((resolve, index) => resolve(response({ type: "RICH_TEXT", textType: "HEADER1", markdown: `Product ${index}` })));
+      expect(getProduct.mock.calls).toEqual([["first"], ["second"]]);
+      resolvers.forEach((resolve, index) => resolve({ name: `Product ${index}` }));
       const details = await pending;
       expect(details.ingredients.map((i) => i.name)).toEqual(["Product 0", "Product 1", "Product 0"]);
     });
 
     it("propagates errors from explicitly enabled product lookups", async () => {
       mockFetch.mockResolvedValueOnce(response(detailsPage(4, 4, "product")));
-      mockFetch.mockRejectedValueOnce(new Error("Product unavailable"));
+      getProduct.mockRejectedValueOnce(new Error("Product unavailable"));
       await expect(recipe.getRecipe(recipeId, { resolveIngredientNames: true })).rejects.toThrow("Product unavailable");
     });
 
-    it("returns null if the optional product page has no name", async () => {
+    it("keeps the name null for a product that isn't sold at the user's location", async () => {
       mockFetch.mockResolvedValueOnce(response(detailsPage(4, 4, "product")));
-      mockFetch.mockResolvedValueOnce(response({}));
+      getProduct.mockRejectedValueOnce(new ProductNotFoundError("product"));
       expect((await recipe.getRecipe(recipeId, { resolveIngredientNames: true })).ingredients[0].name).toBeNull();
     });
 

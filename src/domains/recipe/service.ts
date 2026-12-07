@@ -42,8 +42,9 @@ import type {
 } from "./types";
 import { FusionPage, FusionPageLayout } from "../../pages/fusion";
 import type { PageClient } from "../../pages/page-client";
-import { productDetailsPageId } from "../catalog/product";
-import { extractRecipes, extractRecipeDetails, extractIngredientProductName, extractSuggestedImages } from "./recipe";
+import type { CatalogService } from "../catalog/service";
+import { isProductNotFoundError } from "../../errors/product-not-found-error";
+import { extractRecipes, extractRecipeDetails, extractSuggestedImages } from "./recipe";
 import { findSuspensePageId } from "../../pages/pml";
 import { extractFusionRecipeCategory, extractFusionRecipeCategoryGroup, extractRecipeCategory, extractRecipeCategoryGroup, extractRecipeOverview, extractRecipeTiles } from "./lists";
 
@@ -51,6 +52,8 @@ export class RecipeService {
   constructor(
     private http: HttpClient,
     private pages: PageClient,
+    /** Reads the product pages that ingredient names fall back to. */
+    private catalog: CatalogService,
   ) {}
 
   /** Fetches the cookbook home (`meals-page-root`, Fusion). */
@@ -135,8 +138,8 @@ export class RecipeService {
    * Includes the steps, times, nutrition and allergens, and per ingredient the
    * product, prices and allergens shown on the page. Ingredient names come from
    * recipe tiles. Set `resolveIngredientNames` to true to fetch missing names from
-   * product pages concurrently; otherwise they remain null. These extra requests can
-   * fail the call. Quantities are selling-unit counts, not weights or volumes. The
+   * product pages concurrently (with {@link CatalogService.getProduct}); otherwise they
+   * remain null. These extra requests can fail the call. Quantities are selling-unit counts, not weights or volumes. The
    * image id includes its namespace.
    *
    * Parses dynamic Fusion/PML and may need updates when Picnic changes its pages.
@@ -162,7 +165,11 @@ export class RecipeService {
           if (ingredient.name !== null || !ingredient.sellingUnitId) return;
           let name = names.get(ingredient.sellingUnitId);
           if (!name) {
-            name = this.pages.getFusionPage(productDetailsPageId(ingredient.sellingUnitId)).then(extractIngredientProductName);
+            // A product that isn't sold at the user's location keeps its name null.
+            name = this.catalog.getProduct(ingredient.sellingUnitId).then(
+              (product) => product.name,
+              (error) => (isProductNotFoundError(error) ? null : Promise.reject(error)),
+            );
             names.set(ingredient.sellingUnitId, name);
           }
           ingredient.name = await name;

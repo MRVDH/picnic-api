@@ -64,23 +64,6 @@ type RawRecipeOwner = { is_recipe_owner: boolean; name: string };
 /** The data of the first analytics context with a schema, read as `TData`. */
 const contextData = <TData = Record<string, unknown>>(contexts: AnalyticsContext[], schema: string): TData | undefined => contexts.find((c) => c.schema?.startsWith(schema))?.data as TData | undefined;
 
-const plainText = (markdown: string): string =>
-  markdown
-    .replace(/#\([^)]*\)/g, "")
-    .replace(/\*\*/g, "")
-    .replace(/\u00a0/g, " ")
-    .trim();
-
-const textByType = (node: unknown, textType: string): string | null => {
-  let result: string | null = null;
-  walkNodes(node, (obj) => {
-    if (!result && obj.type === "RICH_TEXT" && obj.textType === textType && typeof obj.markdown === "string") {
-      result = plainText(obj.markdown) || null;
-    }
-  });
-  return result;
-};
-
 /**
  * Extracts a cookbook segment in tile order, deduplicated by recipe id.
  * Catalog tiles often omit recipe_name in analytics; their SUBTITLE1 contains it.
@@ -297,11 +280,6 @@ function extractStepsPortions(page: unknown): number | null {
 function extractRecipeNutritionRows(page: unknown): NutritionRow[] {
   const item = accordionItems(findNodeById(page, "accordion-list")).find((i) => /voedingswaarde|nährwert|valeurs nutritionnelles/i.test(collectMarkdowns(i.header)[0] ?? ""));
   return item ? readNutritionRows(collectNutritionRows(item.body)) : [];
-}
-
-/** Product-page fallback for ingredients without a visible tile, such as pantry staples. */
-export function extractIngredientProductName(page: FusionPage): string | null {
-  return textByType(page, "HEADER1");
 }
 
 /**
