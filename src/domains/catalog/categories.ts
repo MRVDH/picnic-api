@@ -2,7 +2,8 @@ import { asArray, asRecord, asString } from "../../raw";
 import type { RscPageContent } from "../../pages/types";
 import { findRscNode } from "../../pages/rsc";
 import { extractFilters } from "./search";
-import type { CategoryLink, CategoryLinkTarget, CategoryProducts, CategorySection, ProductTile, SearchSection, Subcategories } from "./types";
+import { isProductTile } from "./tiles";
+import type { CategoryLink, CategoryLinkTarget, CategoryProducts, CategorySection, SearchSection, Subcategories } from "./types";
 
 /** Deep link pages the category lists open, and what they show. */
 const TARGET_TYPES: Record<string, Exclude<CategoryLinkTarget["type"], "page">> = {
@@ -61,9 +62,6 @@ export function extractSubcategories(categoryId: string, content: RscPageContent
     links: asArray(list?.props.items).flatMap((item) => readLink(item) ?? []),
   };
 }
-
-/** The product tiles of a section; the page content has them as {@link ProductTile}s already. */
-const isProductTile = (item: unknown): item is ProductTile => typeof asRecord(item)?.id === "string" && typeof asRecord(item)?.name === "string" && typeof asRecord(item)?.displayPrice === "number";
 
 /**
  * Reads a product overview (`category-product-overview`, `promotion-category-page`): the sections

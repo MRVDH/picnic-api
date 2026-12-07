@@ -1,6 +1,7 @@
 import { asRecord, asString } from "../../raw";
 import type { FusionPage } from "../../pages/fusion";
-import type { RscNode, RscPageContent } from "../../pages/types";
+import type { RscPageContent } from "../../pages/types";
+import { findRscNode } from "../../pages/rsc";
 import { analyticsContexts, cleanMarkdown, findNode, PmlNode, walkNodes } from "../../pages/pml";
 import type { RecipeCategory, RecipeCategoryGroup, RecipeCategoryLink, RecipeCategorySection, RecipeImageType, RecipeListSection, RecipeOverview, RecipeSummary } from "./types";
 
@@ -181,18 +182,8 @@ export function extractFusionRecipeCategoryGroup(name: string, page: FusionPage)
   return { name, title: headerTitle(page) ?? name, categories };
 }
 
-/** The first node of a component (by module name) in an RSC component tree. */
-function findRscNode(nodes: RscNode[], component: string): RscNode | null {
-  for (const node of nodes) {
-    if (node.component === component) return node;
-    const found = findRscNode(node.children, component);
-    if (found) return found;
-  }
-  return null;
-}
-
 /** Reads a recipe tile (`selling-group` item) of an RSC page. */
-function readRscRecipeTile(item: unknown): RecipeSummary | null {
+export function readRscRecipeTile(item: unknown): RecipeSummary | null {
   const tile = asRecord(item);
   const id = asString(tile?.id);
   if (!tile || !id || tile.sellableType !== "SELLING_GROUP") return null;

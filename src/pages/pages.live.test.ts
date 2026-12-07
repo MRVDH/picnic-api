@@ -8,11 +8,19 @@ beforeAll(() => {
 
 describe("App - getPage", () => {
   it("should return a Fusion page", async () => {
-    const page = await client.app.getPage("home_page_root");
+    const page = await client.app.getPage("purchases-page-root");
 
     expect(page.format).toBe("fusion");
     if (page.format !== "fusion") return;
     expect(typeof page.page).toBe("object");
+  });
+
+  it("should read the home page, a CMF page, into its sections", async () => {
+    const page = await client.app.getHomePage();
+
+    expect(page.pageId).toBe("home_page_root");
+    expect(page.sections.length).toBeGreaterThan(0);
+    expect(page.sections.some((section) => section.blocks.some((block) => block.type === "carousel"))).toBe(true);
   });
 
   it("should return a page served as RSC as a component tree", async () => {

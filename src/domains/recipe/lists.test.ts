@@ -1,6 +1,7 @@
 import { extractFusionRecipeCategory, extractFusionRecipeCategoryGroup, extractRecipeCategory, extractRecipeCategoryGroup, extractRecipeOverview, extractRecipeTiles, parseMinutes } from "./lists";
 import type { FusionPage } from "../../pages/fusion";
 import type { RscPageContent } from "../../pages/types";
+import { rscNode } from "../../pages/rsc.fixtures";
 
 const schema = (name: string) => `iglu:tech.picnic.snowplow.analytics/${name}/jsonschema/1-0-0`;
 const text = (markdown: string, extra: Record<string, unknown> = {}) => ({ type: "RICH_TEXT", markdown, ...extra });
@@ -121,13 +122,12 @@ describe("recipe lists", () => {
   });
 
   it("reads a category page and a category group page", () => {
-    const node = (component: string, props: Record<string, unknown>) => ({ id: `${component}-0`, component, modulePath: `./${component}.tsx`, props, children: [] });
     const category = {
       pageId: "meals-category-page?category_id=c1",
       tokens: {},
       nodes: [
-        node("page-header", { title: "Onder de 20 minuten" }),
-        node("vertical-list", {
+        rscNode("page-header", { title: "Onder de 20 minuten" }),
+        rscNode("vertical-list", {
           items: [
             { id: "r1", sellableType: "SELLING_GROUP", image: { imageId: "recipes/r1" }, text: { title: { text: "Pokébowl" }, tags: [{ text: "20 min" }, { text: "Vegan" }] } },
             { id: "p1", sellableType: "SELLING_UNIT" },
@@ -144,7 +144,7 @@ describe("recipe lists", () => {
     const group = {
       pageId: "meals-category-group-page?group_name=Kids",
       tokens: {},
-      nodes: [node("category-list", { title: "Kids", items: [{ deeplink: "app.picnic://store/page;id=meals-category-page,category_id=c2", title: "Lunchbox", image: "image-2" }] })],
+      nodes: [rscNode("category-list", { title: "Kids", items: [{ deeplink: "app.picnic://store/page;id=meals-category-page,category_id=c2", title: "Lunchbox", image: "image-2" }] })],
     } as unknown as RscPageContent;
     expect(extractRecipeCategoryGroup("Kids", group)).toEqual({
       name: "Kids",

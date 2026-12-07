@@ -1,4 +1,6 @@
 import type { FusionComponent } from "../../pages/fusion";
+import type { ProductTile, PromotionGroup } from "../catalog/types";
+import type { RecipeSummary } from "../recipe/types";
 
 export type RawDeeplinkResolution = {
   url: string;
@@ -240,4 +242,145 @@ export type RawBootstrapData = {
   braze_config: BrazeConfig | null;
   in_app_feature_config: InAppFeatureConfig | null;
   first_time_user: boolean;
+};
+
+// ─── CMF pages ───────────────────────────────────────────────────────────────
+
+/**
+ * A page of Picnic's content engine (CMF), such as the home page and the theme pages: the sections
+ * the server picks for the customer, in page order. See `app.getHomePage` and the `cmf` of
+ * `catalog.getProductPage`.
+ */
+export type CmfPage = {
+  /** The page id, e.g. `home_page_root`. */
+  pageId: string;
+  /** Theme colors of the page: design tokens and palette names (`YELLOW2`) to hex values. */
+  tokens: Record<string, string>;
+  sections: CmfSection[];
+};
+
+/** A section of a CMF page: an optional title and the blocks below it. */
+export type CmfSection = {
+  /** The id of the section's title or first block, e.g. `home_07_usuals_title`; can be empty. */
+  id: string;
+  title: CmfSectionTitle | null;
+  blocks: CmfBlock[];
+};
+
+/** The title of a section, e.g. "Opnieuw bestellen >". */
+export type CmfSectionTitle = {
+  text: string;
+  /** The deep link the title opens, or `null` when it opens nothing. */
+  deeplink: string | null;
+  /** A label before the text, e.g. "Acties" in "Acties van de week", with its color scheme (`promo`), or `null`. */
+  label: { text: string; colorScheme: string | null } | null;
+  /** A word after the text that the app shows between laurel leaves, e.g. "Versmarkt" in "Onze Versmarkt", or `null`. */
+  laurel: string | null;
+  /** Whether the app shows the title in its large size. */
+  large: boolean;
+};
+
+/** A block of a section. */
+export type CmfBlock =
+  | {
+      /** A row that scrolls sideways, or items below each other. */
+      type: "carousel" | "list";
+      id: string;
+      /** How large the app shows the items, e.g. "featured" (hero cards), "prominent", "regular" or "compact"; `null` for the default. */
+      density: string | null;
+      items: CmfItem[];
+    }
+  | {
+      type: "text";
+      id: string;
+      /** The text without color tags and bold markers. */
+      text: string;
+      /** The font size in points, e.g. 28 for a heading, or `null` for the default. */
+      fontSize: number | null;
+      /** Whether the whole text is bold, as in a heading. */
+      bold: boolean;
+    }
+  | { type: "divider" }
+  | CmfPersonalPromotions
+  | CmfLoyaltyTracker;
+
+/** The personal promotions the customer picks from ("Keuzekorting"). */
+export type CmfPersonalPromotions = {
+  type: "personalPromotions";
+  id: string;
+  /** The title, e.g. "Keuzekorting". */
+  title: string;
+  /** The page with all personal promotions, or `null`. */
+  deeplink: string | null;
+  /** How many promotions the customer can still pick, or `null` when unknown. */
+  remaining: number | null;
+  /** How many promotions the customer can pick in total, or `null` when unknown. */
+  max: number | null;
+  /** The promoted products and a tile that opens all of them. */
+  items: CmfItem[];
+};
+
+/** The loyalty points card ("Spaaractie"); the section title has its name and link. */
+export type CmfLoyaltyTracker = {
+  type: "loyaltyTracker";
+  /** The background image id, a `picnic-page/...` id. */
+  backgroundImageId: string | null;
+  /** The headline in two parts, e.g. "Spaar voor" and the highlighted "keukenfavorieten". */
+  headline: { prefix: string; highlight: string };
+  /** The points the customer has, or `null` when unknown. */
+  points: number | null;
+  /** The text around the points, e.g. "Je hebt" and "spaarpunten". */
+  pointsLabel: { prefix: string; suffix: string };
+  /** The line at the bottom, e.g. "Nog 6 dagen om punten te sparen", with its icon, or `null`. */
+  footer: { message: string; iconImageId: string | null } | null;
+};
+
+/** An item of a carousel or list. */
+export type CmfItem =
+  | { type: "product"; product: ProductTile }
+  | { type: "recipe"; recipe: RecipeSummary }
+  | { type: "card"; card: CmfCard }
+  | { type: "link"; link: CmfLink }
+  | { type: "promotionGroup"; group: PromotionGroup }
+  | { type: "more"; more: CmfMoreTile };
+
+/** An image card, e.g. a campaign banner, with its texts on or below the image. */
+export type CmfCard = {
+  id: string;
+  imageId: string;
+  /** The title without color tags; can contain line breaks. `null` when the text is in the image. */
+  title: string | null;
+  subtitle: string | null;
+  /** The color of the texts: a palette name such as `WHITE` or a hex value, or `null` for the default. */
+  textColor: string | null;
+  /** Where the texts are: on the top of the image, or below it. */
+  textPosition: "top" | "bottom";
+  /** The width divided by the height, e.g. 0.88 for a portrait card, or `null` when unknown. */
+  aspectRatio: number | null;
+  /** The deep link the card opens, or `null` when it opens nothing. */
+  deeplink: string | null;
+};
+
+/** A row with an image that opens a page, e.g. "Alle acties" under "Snel naar". */
+export type CmfLink = {
+  id: string;
+  title: string;
+  imageId: string | null;
+  deeplink: string | null;
+  /** A colored label, e.g. "1100+ producten"; the colors are palette names (`YELLOW2`) or hex values. */
+  label: { text: string; backgroundColor: string | null; textColor: string | null } | null;
+  /** A word after the title between laurel leaves, e.g. "Versmarkt", or `null`. */
+  laurel: string | null;
+};
+
+/** A tile at the end of a row that opens the full list, e.g. "Bekijk alles". */
+export type CmfMoreTile = {
+  id: string;
+  /** The text, or `null` when the tile shows only images. */
+  text: string | null;
+  deeplink: string | null;
+  /** Image ids of a few products in the list. */
+  imageIds: string[];
+  /** How many items the full list has, or `null` when unknown. */
+  totalCount: number | null;
 };

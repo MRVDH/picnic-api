@@ -1,10 +1,8 @@
-import { asArray, asString, recordOf } from "../../raw";
+import { asArray, asNumber, asString, recordOf } from "../../raw";
 import type { PriceRange } from "../../pages/fusion";
 import { PmlNode, analyticsContexts, childrenOf, cleanMarkdown, collectMarkdowns, findNode, findNodeById, isDefaultTextColor, stripColorTags } from "../../pages/pml";
 import type { ProductTile } from "./types";
 import { getComparisonPrice } from "./comparison-price";
-
-const asNumber = (value: unknown): number | null => (typeof value === "number" ? value : null);
 
 /** The analytics context of a tile's promotion: its label and the original price. */
 const PROMOTION_SCHEMA = "iglu:tech.picnic.snowplow.analytics/promotion/";
@@ -17,6 +15,12 @@ const UNAVAILABILITY_SCHEMA = /\/unavailability\/jsonschema\//;
 const LABEL_CONTAINER_ID = "selling-unit-label-container";
 /** The font of symbols in texts, e.g. the ">" after a tile's name. */
 const SYMBOL_FONT = "PicnicSymbols";
+
+/** Whether a value of an RSC page is a product tile; the RSC content parser turns sellable tiles into {@link ProductTile}s. */
+export function isProductTile(value: unknown): value is ProductTile {
+  const tile = recordOf(value);
+  return typeof tile.id === "string" && typeof tile.name === "string" && typeof tile.displayPrice === "number";
+}
 
 /** Whether a node of a Fusion page is a product tile: a PML component with `SELLING_UNIT_TILE` content. */
 export const isFusionProductTile = (node: PmlNode): boolean => node.type === "PML" && recordOf(node.content).type === "SELLING_UNIT_TILE";

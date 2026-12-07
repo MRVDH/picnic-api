@@ -1,4 +1,4 @@
-import { RawRecord, asArray, asString, recordOf } from "../../raw";
+import { RawRecord, asArray, asNumber, asString, recordOf } from "../../raw";
 import type { FusionPage, PriceRange } from "../../pages/fusion";
 import type { RscPageContent } from "../../pages/types";
 import { findRscNode } from "../../pages/rsc";
@@ -6,6 +6,7 @@ import type { CountryCode } from "../../types/common";
 import { ProductNotFoundError } from "../../errors/product-not-found-error";
 import { getComparisonPrice } from "./comparison-price";
 import { readNutritionRows } from "./nutrition";
+import { isProductTile } from "./tiles";
 import { readRscPriceRanges, tileQuantity, toCents } from "./search";
 import {
   accordionItems,
@@ -305,8 +306,6 @@ function extractSimilarProducts(page: unknown): SimilarProduct[] {
 
 // ─── RSC page ─────────────────────────────────────────────────────────────────
 
-const asNumber = (value: unknown): number | null => (typeof value === "number" ? value : null);
-
 /** The app's texts for the organic and new labels and the nutrition table header, per country. */
 const RSC_COPY: Record<CountryCode, { organic: string; new: string; per: string }> = {
   NL: { organic: "Biologisch", new: "Nieuw", per: "Per" },
@@ -518,12 +517,6 @@ function readRscPromotion(vm: RawRecord): ProductPromotion | null {
     }
   }
   return null;
-}
-
-/** Whether a value is a parsed product tile; the RSC content parser turns sellable tiles into these. */
-function isProductTile(value: unknown): value is ProductTile {
-  const tile = recordOf(value);
-  return typeof tile.id === "string" && typeof tile.name === "string" && typeof tile.displayPrice === "number";
 }
 
 /**

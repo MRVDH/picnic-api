@@ -1,7 +1,9 @@
 import { RawRecord, asString, recordOf } from "../../raw";
-import type { RscNode, RscPageContent } from "../../pages/types";
+import type { RscPageContent } from "../../pages/types";
+import { collectCmfEffects } from "../../pages/cmf";
+import { findRscNode } from "../../pages/rsc";
 import { PmlNode, analyticsContexts, childrenOf, cleanMarkdown, collectMarkdowns, findNode, findNodeByIdPrefix, walkNodes } from "../../pages/pml";
-import { collectFusionProductTiles } from "./tiles";
+import { collectFusionProductTiles, isProductTile } from "./tiles";
 import type { ProductTile, PromotionGroup, PromotionGroupProducts, PromotionSection, Promotions } from "./types";
 
 /** The block of the promotions page whose children are the sections, between marker components. */
@@ -11,40 +13,17 @@ const PROMOTION_GROUP_ID = /[;,]promo_group_id=([^,&;]+)/;
 
 // ─── Promotions page (RSC) ────────────────────────────────────────────────────
 
-/** The component that holds streamed effects of an RSC page in its `data` prop. */
-const STREAMING_DATA_COLLECTOR = "streaming-data-collector";
 /** Effects that hold a section: a layout with a title and lists, or the personal promotions box. */
 const SECTION_EFFECTS = new Set(["PAGE_LAYOUT", "PROMOBOX"]);
 
 /**
- * Reads the promotions page (`promo-page-root`) served as RSC. The page streams its sections as
- * effects in the `data` props of `streaming-data-collector` components (`{ component, componentIndex,
- * type: "RESOLVED" | "FAILED" }`). A section is a `PAGE_LAYOUT` effect with a `section-title` item and
- * lists or carousels of product tiles, promotion group items (`promo-group-list-item`) and campaign
- * cards; the personal promotions are a `PROMOBOX` effect with a title and tiles. Sections without
- * products or groups are left out.
+ * Reads the promotions page (`promo-page-root`) served as RSC, a CMF page (see `pages/cmf.ts`). A
+ * section is a `PAGE_LAYOUT` effect with a `section-title` item and lists or carousels of product
+ * tiles, promotion group items (`promo-group-list-item`) and campaign cards; the personal promotions
+ * are a `PROMOBOX` effect with a title and tiles. Sections without products or groups are left out.
  */
 export function extractRscPromotions(content: RscPageContent): Promotions {
-  const effects: { index: number; component: RawRecord }[] = [];
-  const visit = (nodes: RscNode[]): void => {
-    for (const node of nodes) {
-      if (node.component === STREAMING_DATA_COLLECTOR && Array.isArray(node.props.data)) {
-        for (const entry of node.props.data.map(recordOf)) {
-          if (entry.type !== "RESOLVED") continue;
-          effects.push({
-            index: typeof entry.componentIndex === "number" ? entry.componentIndex : effects.length,
-            component: recordOf(entry.component),
-          });
-        }
-      }
-      visit(node.children);
-    }
-  };
-  visit(content.nodes);
-
-  const sections = effects
-    .sort((a, b) => a.index - b.index)
-    .map(({ component }) => component)
+  const sections = collectCmfEffects(content)
     .filter((component) => SECTION_EFFECTS.has(String(component.effect_template_name)))
     .map(readRscSection)
     .filter((section) => section.products.length > 0 || section.groups.length > 0);
@@ -83,7 +62,7 @@ function readRscSection(component: RawRecord): PromotionSection {
  * opens a promotion group page. The promotion is the item's badge, or else what its accessibility
  * label says after the name ("Vivera 2 voor €5").
  */
-function readRscGroup(item: RawRecord): PromotionGroup | null {
+export function readRscGroup(item: RawRecord): PromotionGroup | null {
   if (item.type !== "promo-group-list-item" && item.type !== "campaign") return null;
   const id = PROMOTION_GROUP_ID.exec(asString(item.deeplink) ?? "")?.[1];
   const name = asString(item.title)?.trim();
@@ -169,17 +148,4 @@ export function extractPromotionGroup(groupId: string, content: RscPageContent):
     name: typeof props.name === "string" ? props.name : "",
     products: tiles.filter(isProductTile),
   };
-}
-
-/** The page content has product tiles as {@link ProductTile}s already. */
-const isProductTile = (item: unknown): item is ProductTile =>
-  typeof item === "object" && item !== null && typeof (item as ProductTile).id === "string" && typeof (item as ProductTile).displayPrice === "number";
-
-function findRscNode(nodes: RscNode[], component: string): RscNode | null {
-  for (const node of nodes) {
-    if (node.component === component) return node;
-    const found = findRscNode(node.children, component);
-    if (found) return found;
-  }
-  return null;
 }

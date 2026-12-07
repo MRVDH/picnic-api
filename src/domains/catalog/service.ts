@@ -24,6 +24,7 @@ import type { PageClient } from "../../pages/page-client";
 import { decodeRscValue, findRscElementProps } from "../../pages/rsc";
 import { extractCategoryProducts, extractCategoryTree, extractSubcategories } from "./categories";
 import { extractProductPage } from "./product-page";
+import { extractCmfPage } from "../app/cmf-page";
 import { findCheaperAlternatives } from "./comparison-price";
 
 /** The search page component that holds the search parameters (search id, session id). */
@@ -76,12 +77,13 @@ export class CatalogService {
   /**
    * Returns a page that lists products, such as a theme page or a shop page that a link opens
    * (`app.picnic://store/page;id=<pageId>`). A Fusion page is read into its title and rows of product tiles;
-   * an RSC page is returned as its components, whose product tiles are parsed too.
+   * an RSC page is returned as its components, whose product tiles are parsed too, and when it is a
+   * CMF page (most theme pages) also as its sections in `cmf`.
    * @param {string} pageId The page id with its parameters, e.g. `fresh-market-wineshop`.
    */
   async getProductPage(pageId: string): Promise<ProductPage> {
     const page = await this.pages.getPage(pageId);
-    return page.format === "rsc" ? { format: "rsc", pageId, content: page.content } : { format: "fusion", pageId, ...extractProductPage(page.page) };
+    return page.format === "rsc" ? { format: "rsc", pageId, content: page.content, cmf: extractCmfPage(page.content) } : { format: "fusion", pageId, ...extractProductPage(page.page) };
   }
 
   /**
