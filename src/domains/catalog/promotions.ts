@@ -1,76 +1,63 @@
-import { RawRecord, asString, recordOf } from "../../raw";
 import type { RscPageContent } from "../../pages/types";
-import { collectCmfEffects } from "../../pages/cmf";
 import { findRscNode } from "../../pages/rsc";
 import { PmlNode, analyticsContexts, childrenOf, cleanMarkdown, collectMarkdowns, findNode, findNodeByIdPrefix, walkNodes } from "../../pages/pml";
+import { CmfLayout, readCmfSections } from "../app/cmf-page";
+import type { CmfCard, CmfItem } from "../app/types";
+import { promotionGroupIdOf } from "./promotion-group";
 import { collectFusionProductTiles, isProductTile } from "./tiles";
 import type { ProductTile, PromotionGroup, PromotionGroupProducts, PromotionSection, Promotions } from "./types";
 
 /** The block of the promotions page whose children are the sections, between marker components. */
 const LAYOUT_CONTENT_ID_PREFIX = "campaign-page-layout-content";
-/** The deep link of a promotion group card: `app.picnic://store/page;id=promo-group-deep-dive,promo_group_id=<id>`. */
-const PROMOTION_GROUP_ID = /[;,]promo_group_id=([^,&;]+)/;
 
 // ─── Promotions page (RSC) ────────────────────────────────────────────────────
 
-/** Effects that hold a section: a layout with a title and lists, or the personal promotions box. */
-const SECTION_EFFECTS = new Set(["PAGE_LAYOUT", "PROMOBOX"]);
+/** A section of the promotions page before its items are read. */
+type RscSection = { id: string; title: string; items: CmfItem[] };
 
 /**
- * Reads the promotions page (`promo-page-root`) served as RSC, a CMF page (see `pages/cmf.ts`). A
- * section is a `PAGE_LAYOUT` effect with a `section-title` item and lists or carousels of product
- * tiles, promotion group items (`promo-group-list-item`) and campaign cards; the personal promotions
- * are a `PROMOBOX` effect with a title and tiles. Sections without products or groups are left out.
+ * Reads the promotions page (`promo-page-root`) served as RSC, a CMF page read by `readCmfSections`
+ * (`app/cmf-page.ts`). A section is a page layout outside other layouts, e.g. "Zuivel", with the
+ * sections in it: its title is the first section title in it, and it has the products and promotion
+ * groups of their lists and carousels. The personal promotions ("Keuzekorting") are a section of
+ * their own. Sections without products or groups are left out.
  */
 export function extractRscPromotions(content: RscPageContent): Promotions {
-  const sections = collectCmfEffects(content)
-    .filter((component) => SECTION_EFFECTS.has(String(component.effect_template_name)))
-    .map(readRscSection)
-    .filter((section) => section.products.length > 0 || section.groups.length > 0);
-  return { sections };
+  const sections: RscSection[] = [];
+  const layouts = new Map<CmfLayout, RscSection>();
+  for (const { layout, section } of readCmfSections(content)) {
+    let target = layout ? layouts.get(layout) : undefined;
+    if (layout && !target) {
+      target = { id: layout.id, title: "", items: [] };
+      layouts.set(layout, target);
+      sections.push(target);
+    }
+    if (target && !target.title) target.title = section.title?.text ?? "";
+    for (const block of section.blocks) {
+      if (block.type === "personalPromotions") sections.push({ id: block.id, title: block.title, items: block.items });
+      else if (target && (block.type === "carousel" || block.type === "list")) target.items.push(...block.items);
+    }
+  }
+  return { sections: sections.map(readRscSection).filter((section) => section.products.length > 0 || section.groups.length > 0) };
 }
 
-function readRscSection(component: RawRecord): PromotionSection {
-  const items = Array.isArray(component.items) ? component.items.map(recordOf) : [];
-  const title = asString(component.title) ?? asString(items.find((item) => item.type === "section-title")?.title) ?? "";
+function readRscSection({ id, title, items }: RscSection): PromotionSection {
   const products = new Map<string, ProductTile>();
   const groups = new Map<string, PromotionGroup>();
-
-  const visit = (value: unknown): void => {
-    if (Array.isArray(value)) return value.forEach(visit);
-    if (typeof value !== "object" || value === null) return;
-    if (isProductTile(value)) {
-      if (!products.has(value.id)) products.set(value.id, value);
-      return;
-    }
-    const group = readRscGroup(value as RawRecord);
-    if (group) {
-      // A list item has the promotion; a campaign card for the same group has none.
-      const known = groups.get(group.id);
-      if (!known || (group.label && !known.label)) groups.set(group.id, group);
-      return;
-    }
-    Object.values(value).forEach(visit);
-  };
-  visit(items);
-
-  return { id: asString(component.id) ?? "", title, products: [...products.values()], groups: [...groups.values()] };
+  for (const item of items) {
+    if (item.type === "product" && !products.has(item.product.id)) products.set(item.product.id, item.product);
+    const group = item.type === "promotionGroup" ? item.group : item.type === "card" ? readCardGroup(item.card) : null;
+    // A list item has the promotion; a campaign card for the same group has none.
+    const known = group ? groups.get(group.id) : undefined;
+    if (group && (!known || (group.label && !known.label))) groups.set(group.id, group);
+  }
+  return { id, title, products: [...products.values()], groups: [...groups.values()] };
 }
 
-/**
- * Reads a promotion group list item (`promo-group-list-item`) or a campaign card (`campaign`) that
- * opens a promotion group page. The promotion is the item's badge, or else what its accessibility
- * label says after the name ("Vivera 2 voor €5").
- */
-export function readRscGroup(item: RawRecord): PromotionGroup | null {
-  if (item.type !== "promo-group-list-item" && item.type !== "campaign") return null;
-  const id = PROMOTION_GROUP_ID.exec(asString(item.deeplink) ?? "")?.[1];
-  const name = asString(item.title)?.trim();
-  if (!id || !name) return null;
-
-  const accessibilityLabel = asString(item.accessibilityLabel);
-  const label = asString(recordOf(item.badge).text) ?? (accessibilityLabel?.startsWith(`${name} `) ? accessibilityLabel.slice(name.length + 1).trim() || null : null);
-  return { id, name, example: asString(item.subtitle)?.trim() || null, label };
+/** Reads a campaign card that opens a promotion group page as that group, e.g. "Fruit van de week". */
+function readCardGroup(card: CmfCard): PromotionGroup | null {
+  const id = promotionGroupIdOf(card.deeplink);
+  return id && card.title ? { id, name: card.title, example: card.subtitle, label: null } : null;
 }
 
 // ─── Promotions page (Fusion) ─────────────────────────────────────────────────
@@ -111,7 +98,7 @@ function collectGroups(section: PmlNode): PromotionGroup[] {
     const deeplink = analyticsContexts(node)
       .map((context) => context.data?.deeplink)
       .find((link): link is string => typeof link === "string" && link.includes("id=promo-group-deep-dive"));
-    const id = deeplink ? PROMOTION_GROUP_ID.exec(deeplink)?.[1] : undefined;
+    const id = promotionGroupIdOf(deeplink ?? null);
     if (!id) return;
     const isCard = typeof node.id === "string" && node.id.endsWith(id);
     if (groups.get(id)?.isCard || (groups.has(id) && !isCard)) return;

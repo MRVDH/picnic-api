@@ -1,6 +1,6 @@
 import type { RscPageContent } from "../../pages/types";
 import { extractPromotionGroup, extractPromotions, extractRscPromotions } from "./promotions";
-import { cmfCollector, rscNode } from "../../pages/rsc.fixtures";
+import { cmfCollector, resolvedEffect, rscNode } from "../../pages/rsc.fixtures";
 import { fusionGroupCard, fusionHeader, fusionMarker, fusionTile, rscTile } from "./tiles.fixtures";
 
 const section = (id: string, title: string, children: unknown[]) => ({ type: "BLOCK", id, children: [fusionHeader(`${id}-core-sub-header`, title), ...children] });
@@ -165,6 +165,50 @@ describe("extractRscPromotions", () => {
           },
         ],
       ],
+    ]);
+  });
+
+  it("reads a layout with nested layouts and several titles as one section", () => {
+    const promotions = extractRscPromotions({
+      pageId: "promo-page-root",
+      tokens: {},
+      nodes: [
+        cmfCollector(
+          resolvedEffect(0, {
+            id: "promo_page_fruit_section",
+            effect_template_name: "PAGE_LAYOUT",
+            items: [
+              { id: "fruit_title", type: "section-title", title: "Fruit" },
+              { id: "fruit_card", effect_template_name: "LIST", items: [{ id: "g1", type: "campaign", imageId: "img-g1", title: "Fruit van de week", deeplink: groupDeeplink("g1") }] },
+              {
+                id: "fruit_list_tiles",
+                effect_template_name: "PAGE_LAYOUT",
+                items: [
+                  {
+                    id: "fruit_list",
+                    effect_template_name: "LIST",
+                    items: [{ id: "g2", type: "promo-group-list-item", title: "Appels", badge: { text: "2 voor €3" }, deeplink: groupDeeplink("g2") }],
+                  },
+                  { id: "fruit_tiles_title", type: "section-title", title: "Uitgelicht" },
+                  { id: "fruit_tiles", effect_template_name: "LIST", items: [rscTile("s1"), rscTile("s2")] },
+                ],
+              },
+            ],
+          }),
+        ),
+      ],
+    });
+
+    expect(promotions.sections).toEqual([
+      {
+        id: "promo_page_fruit_section",
+        title: "Fruit",
+        products: [rscTile("s1"), rscTile("s2")],
+        groups: [
+          { id: "g1", name: "Fruit van de week", example: null, label: null },
+          { id: "g2", name: "Appels", example: null, label: "2 voor €3" },
+        ],
+      },
     ]);
   });
 
