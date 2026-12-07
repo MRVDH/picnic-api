@@ -2,7 +2,7 @@ import { RawRecord, asArray, asNumber, asRecord, asRecords, asString, recordOf }
 import { collectCmfEffects, isCmfPage } from "../../pages/cmf";
 import { cleanMarkdown, extractHighlightColor, stripColorTags } from "../../pages/pml";
 import type { RscPageContent } from "../../pages/types";
-import { readRscGroup } from "../catalog/promotions";
+import { readRscGroup } from "../catalog/promotion-group";
 import { isProductTile } from "../catalog/tiles";
 import { readRscRecipeTile } from "../recipe/lists";
 import type { CmfBlock, CmfCard, CmfItem, CmfLink, CmfLoyaltyTracker, CmfMoreTile, CmfPage, CmfPersonalPromotions, CmfSection, CmfSectionTitle } from "./types";
@@ -10,9 +10,21 @@ import type { CmfBlock, CmfCard, CmfItem, CmfLink, CmfLoyaltyTracker, CmfMoreTil
 /** An effect's kind: its template name (`PAGE_LAYOUT`, `CAROUSEL`) or, for items, its type (`section-title`). */
 const kindOf = (effect: RawRecord): string | null => asString(effect.effect_template_name) ?? asString(effect.type);
 
+/** A page layout (`PAGE_LAYOUT`) of a CMF page outside other layouts, e.g. a category of the promotions page. */
+export type CmfLayout = { id: string };
+
+/** A section of a CMF page and the outermost layout it is in, or `null` when it is in none. */
+export type CmfLaidOutSection = { layout: CmfLayout | null; section: CmfSection };
+
+/** Reads a CMF page into its sections (see {@link readCmfSections}), or returns `null` when the content isn't a CMF page. */
+export function extractCmfPage(content: RscPageContent): CmfPage | null {
+  if (!isCmfPage(content)) return null;
+  return { pageId: content.pageId, tokens: content.tokens, sections: readCmfSections(content).map(({ section }) => section) };
+}
+
 /**
- * Reads a CMF page (see `pages/cmf.ts`) into its sections, or returns `null` when the content isn't
- * a CMF page. Effects are read in page order:
+ * Reads the effects of a CMF page (see `pages/cmf.ts`) into sections, in page order, each with the
+ * outermost layout it is in, so a reader can keep a layout's sections together:
  * - a `PAGE_LAYOUT` holds a section's effects: its `section-title` item starts the section;
  * - a `section-title` outside a layout starts a section that the effects after it join;
  * - a `LOYALTY_POINTS_TRACKER` is a section of its own, titled by its header;
@@ -20,33 +32,32 @@ const kindOf = (effect: RawRecord): string | null => asString(effect.effect_temp
  * Other effects, such as the action bar and scroll markers, and items of unknown types are left out,
  * and so are sections without blocks.
  */
-export function extractCmfPage(content: RscPageContent): CmfPage | null {
-  if (!isCmfPage(content)) return null;
-  const sections: CmfSection[] = [];
-  readEffects(collectCmfEffects(content), sections);
-  return { pageId: content.pageId, tokens: content.tokens, sections: sections.filter((section) => section.blocks.length > 0) };
+export function readCmfSections(content: RscPageContent): CmfLaidOutSection[] {
+  const sections: CmfLaidOutSection[] = [];
+  readEffects(collectCmfEffects(content), sections, null);
+  return sections.filter(({ section }) => section.blocks.length > 0);
 }
 
-function readEffects(effects: RawRecord[], sections: CmfSection[]): void {
+function readEffects(effects: RawRecord[], sections: CmfLaidOutSection[], layout: CmfLayout | null): void {
   let current: CmfSection | null = null;
   for (const effect of effects) {
     const kind = kindOf(effect);
     if (kind === "section-title") {
       current = { id: asString(effect.id) ?? "", title: readTitle(effect), blocks: [] };
-      sections.push(current);
+      sections.push({ layout, section: current });
     } else if (kind === "PAGE_LAYOUT") {
-      readEffects(asRecords(effect.items), sections);
+      readEffects(asRecords(effect.items), sections, layout ?? { id: asString(effect.id) ?? "" });
       current = null;
     } else if (kind === "LOYALTY_POINTS_TRACKER") {
       const header = recordOf(effect.header);
-      sections.push({ id: asString(header.id) ?? "", title: readTitle(header), blocks: [readLoyaltyTracker(effect)] });
+      sections.push({ layout, section: { id: asString(header.id) ?? "", title: readTitle(header), blocks: [readLoyaltyTracker(effect)] } });
       current = null;
     } else {
       const block = readBlock(effect);
       if (!block) continue;
       if (!current) {
         current = { id: "id" in block ? block.id : "", title: null, blocks: [] };
-        sections.push(current);
+        sections.push({ layout, section: current });
       }
       current.blocks.push(block);
     }
