@@ -22,18 +22,19 @@ export class AppService {
    * The format depends on the page and the `x-picnic-agent` version, and Picnic is moving more
    * pages to RSC, so check `format`. One request either way.
    *
-   * Pages known to be RSC: `category-tree-root`, `subcategory-page?category_id=<id>`,
+   * Pages known to be RSC: `home_page_root`, `category-tree-root`, `subcategory-page?category_id=<id>`,
    * `category-product-overview?category_id=<id>`, `promotion-category-page?category_id=<id>`,
    * `profile-root`, `promo-page-root`, `promo-group-deep-dive?promo_group_id=<id>`,
    * `search-page-results?search_term=<term>`, `search-page-index`, `meals-category-page`,
-   * `meals-category-group-page`, `unavailability-replacements-page-root`,
-   * `product-details-page-root?id=<selling_unit_id>` and some theme pages.
+   * `meals-category-group-page`, `basket-recommendations-root`,
+   * `unavailability-replacements-page-root`, `product-details-page-root?id=<selling_unit_id>`
+   * and most theme pages.
    *
-   * Pages known to be Fusion: `home_page_root`, `purchases-page-root`, `meals-page-root`,
-   * `slot-selector-root`, `parcels-overview-page-root`,
+   * Pages known to be Fusion: `purchases-page-root`, `meals-page-root`, `cookbook-page-content`,
+   * `slot-selector-root`, `parcels-overview-page-root`, `aisle-deep-dive?aisle_id=<id>`,
    * `selling-group-details-page?selling_group_id=<id>` and
    * `parcel-tracking-page-root?parcel_id=<id>`.
-   * @param {string} pageId The page id, optionally with query params, e.g. `home_page_root`.
+   * @param {string} pageId The page id, optionally with query params, e.g. `purchases-page-root`.
    */
   getPage(pageId: string): Promise<Page> {
     return this.pages.getPage(pageId);

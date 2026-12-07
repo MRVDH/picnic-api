@@ -77,7 +77,7 @@ class PicnicClient extends HttpClient {
     this.consent = new ConsentService(this);
     this.customerService = new CustomerServiceService(this);
     this.content = new ContentService(this);
-    this.recipe = new RecipeService(this, pages);
+    this.recipe = new RecipeService(this, pages, this.catalog);
   }
 }
 

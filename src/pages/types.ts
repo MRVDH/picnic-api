@@ -11,7 +11,7 @@ export type PageFormat = "fusion" | "rsc";
 export type Page =
   | {
       format: "fusion";
-      /** The page id the page was fetched for, e.g. `home_page_root`. */
+      /** The page id the page was fetched for, e.g. `purchases-page-root`. */
       pageId: string;
       /** The Fusion page. */
       page: FusionPage;
