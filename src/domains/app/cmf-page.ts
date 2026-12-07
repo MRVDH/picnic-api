@@ -1,4 +1,4 @@
-import { RawRecord, asArray, asRecord, asRecords, asString, recordOf } from "../../raw";
+import { RawRecord, asArray, asNumber, asRecord, asRecords, asString, recordOf } from "../../raw";
 import { collectCmfEffects, isCmfPage } from "../../pages/cmf";
 import { cleanMarkdown, extractHighlightColor, stripColorTags } from "../../pages/pml";
 import type { RscPageContent } from "../../pages/types";
@@ -6,8 +6,6 @@ import { readRscGroup } from "../catalog/promotions";
 import { isProductTile } from "../catalog/tiles";
 import { readRscRecipeTile } from "../recipe/lists";
 import type { CmfBlock, CmfCard, CmfItem, CmfLink, CmfLoyaltyTracker, CmfMoreTile, CmfPage, CmfPersonalPromotions, CmfSection, CmfSectionTitle } from "./types";
-
-const asNumber = (value: unknown): number | null => (typeof value === "number" ? value : null);
 
 /** An effect's kind: its template name (`PAGE_LAYOUT`, `CAROUSEL`) or, for items, its type (`section-title`). */
 const kindOf = (effect: RawRecord): string | null => asString(effect.effect_template_name) ?? asString(effect.type);
@@ -59,28 +57,32 @@ function readTitle(item: RawRecord): CmfSectionTitle | null {
   const text = asString(item.title);
   if (!text) return null;
   const slots = recordOf(item.slots);
-  const slotText = (slot: string, type: string): string | null => asString(asRecords(slots[slot]).find((part) => part.type === type)?.text);
+  const slotPart = (slot: string, type: string): RawRecord | undefined => asRecords(slots[slot]).find((part) => part.type === type);
+  const label = slotPart("leading", "LABEL");
+  const labelText = asString(label?.text);
   return {
     text,
     deeplink: asString(recordOf(item.navigation).deeplink) ?? deeplinkOf(item, "titlePress"),
-    label: slotText("leading", "LABEL"),
-    laurel: slotText("trailing", "LAUREL_LEAF"),
+    label: labelText ? { text: labelText, colorScheme: asString(label?.colorScheme) } : null,
+    laurel: asString(slotPart("trailing", "LAUREL_LEAF")?.text),
     large: item.variant === "LARGE",
   };
 }
 
 function readBlock(effect: RawRecord): CmfBlock | null {
   const id = asString(effect.id) ?? "";
-  switch (kindOf(effect)) {
+  const kind = kindOf(effect);
+  switch (kind) {
     case "CAROUSEL":
     case "LIST": {
       const items = readItems(effect.items);
       if (items.length === 0) return null;
-      return { type: effect.effect_template_name === "CAROUSEL" ? "carousel" : "list", id, density: asString(effect.density), items };
+      return { type: kind === "CAROUSEL" ? "carousel" : "list", id, density: asString(effect.density), items };
     }
     case "TEXT_BLOCK": {
-      const text = cleanMarkdown(asString(effect.markdown) ?? "");
-      return text ? { type: "text", id, text, fontSize: asNumber(effect.font_size) } : null;
+      const markdown = asString(effect.markdown) ?? "";
+      const text = cleanMarkdown(markdown);
+      return text ? { type: "text", id, text, fontSize: asNumber(effect.font_size), bold: isAllBold(markdown) } : null;
     }
     case "DIVIDER":
       return { type: "divider" };
@@ -130,13 +132,18 @@ function readCard(item: RawRecord): CmfCard | null {
   return {
     id: asString(item.id) ?? imageId,
     imageId,
-    title: title ? stripColorTags(title) || null : null,
-    subtitle: subtitle ? stripColorTags(subtitle) || null : null,
+    title: stripColorTags(title ?? "") || null,
+    subtitle: stripColorTags(subtitle ?? "") || null,
     textColor: extractHighlightColor(title ?? subtitle ?? ""),
     textPosition: item.copyPlacement === "BOTTOM" ? "bottom" : "top",
     aspectRatio: readAspectRatio(asString(item.aspectRatio)),
     deeplink: asString(item.deeplink) ?? deeplinkOf(item, "cardPress"),
   };
+}
+
+/** Whether markdown is bold as a whole, e.g. `**Melkboer**`. */
+function isAllBold(markdown: string): boolean {
+  return /^\*\*[^*]+\*\*$/.test(stripColorTags(markdown).trim());
 }
 
 /** Reads a ratio such as `"794:1000"` as width divided by height. */

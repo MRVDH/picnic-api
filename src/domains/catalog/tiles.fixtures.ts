@@ -1,4 +1,7 @@
-/** Made-up Fusion components in the structure of the promotions and favorites pages, for tests. */
+/** Made-up product tiles: Fusion components in the structure of the promotions and favorites pages, and RSC tiles, for tests. */
+
+/** A product tile as RSC pages send it. */
+export const rscTile = (id: string) => ({ id, name: `Product ${id}`, imageId: `img-${id}`, displayPrice: 199, unitQuantity: "1 stuk", labels: [] });
 
 const text = (markdown: string, extra: Record<string, unknown> = {}) => ({ type: "RICH_TEXT", markdown, ...extra });
 const row = (...texts: unknown[]) => ({ type: "STACK", axis: "HORIZONTAL", children: texts });

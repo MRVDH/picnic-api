@@ -1,4 +1,4 @@
-import { RawRecord, asArray, asString, recordOf } from "../../raw";
+import { RawRecord, asArray, asNumber, asString, recordOf } from "../../raw";
 import type { PriceRange } from "../../pages/fusion";
 import { cleanMarkdown, findNode, findNodeById, PmlNode, walkNodes } from "../../pages/pml";
 import { extractRecipeTiles, firstMinutes } from "../recipe/lists";
@@ -10,7 +10,6 @@ import { getComparisonPrice } from "./comparison-price";
 
 const LABEL_POSITIONS = ["topLeft", "topRight", "middleLeft", "bottomLeft"];
 
-const asNumber = (value: unknown): number | null => (typeof value === "number" ? value : null);
 /** Prices on RSC pages are in euros (1.89); the rest of the library uses cents. */
 export const toCents = (value: unknown): number | null => (typeof value === "number" ? Math.round(value * 100) : null);
 

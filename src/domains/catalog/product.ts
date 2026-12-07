@@ -1,4 +1,4 @@
-import { RawRecord, asArray, asString, recordOf } from "../../raw";
+import { RawRecord, asArray, asNumber, asString, recordOf } from "../../raw";
 import type { FusionPage, PriceRange } from "../../pages/fusion";
 import type { RscPageContent } from "../../pages/types";
 import { findRscNode } from "../../pages/rsc";
@@ -305,8 +305,6 @@ function extractSimilarProducts(page: unknown): SimilarProduct[] {
 }
 
 // ─── RSC page ─────────────────────────────────────────────────────────────────
-
-const asNumber = (value: unknown): number | null => (typeof value === "number" ? value : null);
 
 /** The app's texts for the organic and new labels and the nutrition table header, per country. */
 const RSC_COPY: Record<CountryCode, { organic: string; new: string; per: string }> = {

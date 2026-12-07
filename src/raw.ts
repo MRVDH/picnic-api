@@ -17,3 +17,6 @@ export const asRecords = (value: unknown): RawRecord[] => asArray(value).filter(
 
 /** The value when it is a non-empty string, else `null`. */
 export const asString = (value: unknown): string | null => (typeof value === "string" && value !== "" ? value : null);
+
+/** The value when it is a number, else `null`. */
+export const asNumber = (value: unknown): number | null => (typeof value === "number" ? value : null);

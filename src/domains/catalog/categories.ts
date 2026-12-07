@@ -3,7 +3,7 @@ import type { RscPageContent } from "../../pages/types";
 import { findRscNode } from "../../pages/rsc";
 import { extractFilters } from "./search";
 import { isProductTile } from "./tiles";
-import type { CategoryLink, CategoryLinkTarget, CategoryProducts, CategorySection, ProductTile, SearchSection, Subcategories } from "./types";
+import type { CategoryLink, CategoryLinkTarget, CategoryProducts, CategorySection, SearchSection, Subcategories } from "./types";
 
 /** Deep link pages the category lists open, and what they show. */
 const TARGET_TYPES: Record<string, Exclude<CategoryLinkTarget["type"], "page">> = {

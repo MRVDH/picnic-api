@@ -272,8 +272,8 @@ export type CmfSectionTitle = {
   text: string;
   /** The deep link the title opens, or `null` when it opens nothing. */
   deeplink: string | null;
-  /** A label before the text, e.g. "Acties" in "Acties van de week", or `null`. */
-  label: string | null;
+  /** A label before the text, e.g. "Acties" in "Acties van de week", with its color scheme (`promo`), or `null`. */
+  label: { text: string; colorScheme: string | null } | null;
   /** A word after the text that the app shows between laurel leaves, e.g. "Versmarkt" in "Onze Versmarkt", or `null`. */
   laurel: string | null;
   /** Whether the app shows the title in its large size. */
@@ -283,16 +283,10 @@ export type CmfSectionTitle = {
 /** A block of a section. */
 export type CmfBlock =
   | {
-      type: "carousel";
+      /** A row that scrolls sideways, or items below each other. */
+      type: "carousel" | "list";
       id: string;
-      /** How large the app shows the items, e.g. "featured" (hero cards), "prominent", "regular" or "compact". */
-      density: string | null;
-      items: CmfItem[];
-    }
-  | {
-      type: "list";
-      id: string;
-      /** How large the app shows the items, e.g. "featured"; `null` for the default. */
+      /** How large the app shows the items, e.g. "featured" (hero cards), "prominent", "regular" or "compact"; `null` for the default. */
       density: string | null;
       items: CmfItem[];
     }
@@ -303,6 +297,8 @@ export type CmfBlock =
       text: string;
       /** The font size in points, e.g. 28 for a heading, or `null` for the default. */
       fontSize: number | null;
+      /** Whether the whole text is bold, as in a heading. */
+      bold: boolean;
     }
   | { type: "divider" }
   | CmfPersonalPromotions

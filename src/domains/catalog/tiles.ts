@@ -1,10 +1,8 @@
-import { asArray, asString, recordOf } from "../../raw";
+import { asArray, asNumber, asString, recordOf } from "../../raw";
 import type { PriceRange } from "../../pages/fusion";
 import { PmlNode, analyticsContexts, childrenOf, cleanMarkdown, collectMarkdowns, findNode, findNodeById, isDefaultTextColor, stripColorTags } from "../../pages/pml";
 import type { ProductTile } from "./types";
 import { getComparisonPrice } from "./comparison-price";
-
-const asNumber = (value: unknown): number | null => (typeof value === "number" ? value : null);
 
 /** The analytics context of a tile's promotion: its label and the original price. */
 const PROMOTION_SCHEMA = "iglu:tech.picnic.snowplow.analytics/promotion/";
