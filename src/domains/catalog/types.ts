@@ -1,5 +1,6 @@
 import { PriceRange } from "../../pages/fusion";
 import type { RscPageContent } from "../../pages/types";
+import type { CmfPage } from "../app/types";
 
 // ─── Search ───────────────────────────────────────────────────────────────────
 
@@ -467,6 +468,7 @@ export type ProductPageSection = {
 /**
  * A page that lists products, such as a theme page or a shop page, that a link opens
  * ({@link CatalogService.getProductPage}). Picnic serves these pages in either format: a Fusion page is read
- * into rows of product tiles; an RSC page comes as its components, with the product tiles parsed.
+ * into rows of product tiles; an RSC page comes as its components, with the product tiles parsed, and
+ * a CMF page (most theme pages) also as its sections in `cmf` (`null` for other RSC pages).
  */
-export type ProductPage = { format: "fusion"; pageId: string; title: string | null; sections: ProductPageSection[] } | { format: "rsc"; pageId: string; content: RscPageContent };
+export type ProductPage = { format: "fusion"; pageId: string; title: string | null; sections: ProductPageSection[] } | { format: "rsc"; pageId: string; content: RscPageContent; cmf: CmfPage | null };

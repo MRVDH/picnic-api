@@ -1,0 +1,209 @@
+import { RawRecord, asArray, asRecord, asRecords, asString, recordOf } from "../../raw";
+import { collectCmfEffects, isCmfPage } from "../../pages/cmf";
+import { cleanMarkdown, extractHighlightColor, stripColorTags } from "../../pages/pml";
+import type { RscPageContent } from "../../pages/types";
+import { readRscGroup } from "../catalog/promotions";
+import { isProductTile } from "../catalog/tiles";
+import { readRscRecipeTile } from "../recipe/lists";
+import type { CmfBlock, CmfCard, CmfItem, CmfLink, CmfLoyaltyTracker, CmfMoreTile, CmfPage, CmfPersonalPromotions, CmfSection, CmfSectionTitle } from "./types";
+
+const asNumber = (value: unknown): number | null => (typeof value === "number" ? value : null);
+
+/** An effect's kind: its template name (`PAGE_LAYOUT`, `CAROUSEL`) or, for items, its type (`section-title`). */
+const kindOf = (effect: RawRecord): string | null => asString(effect.effect_template_name) ?? asString(effect.type);
+
+/**
+ * Reads a CMF page (see `pages/cmf.ts`) into its sections, or returns `null` when the content isn't
+ * a CMF page. Effects are read in page order:
+ * - a `PAGE_LAYOUT` holds a section's effects: its `section-title` item starts the section;
+ * - a `section-title` outside a layout starts a section that the effects after it join;
+ * - a `LOYALTY_POINTS_TRACKER` is a section of its own, titled by its header;
+ * - `CAROUSEL`, `LIST`, `TEXT_BLOCK`, `DIVIDER` and `PROMOBOX` are blocks.
+ * Other effects, such as the action bar and scroll markers, and items of unknown types are left out,
+ * and so are sections without blocks.
+ */
+export function extractCmfPage(content: RscPageContent): CmfPage | null {
+  if (!isCmfPage(content)) return null;
+  const sections: CmfSection[] = [];
+  readEffects(collectCmfEffects(content), sections);
+  return { pageId: content.pageId, tokens: content.tokens, sections: sections.filter((section) => section.blocks.length > 0) };
+}
+
+function readEffects(effects: RawRecord[], sections: CmfSection[]): void {
+  let current: CmfSection | null = null;
+  for (const effect of effects) {
+    const kind = kindOf(effect);
+    if (kind === "section-title") {
+      current = { id: asString(effect.id) ?? "", title: readTitle(effect), blocks: [] };
+      sections.push(current);
+    } else if (kind === "PAGE_LAYOUT") {
+      readEffects(asRecords(effect.items), sections);
+      current = null;
+    } else if (kind === "LOYALTY_POINTS_TRACKER") {
+      const header = recordOf(effect.header);
+      sections.push({ id: asString(header.id) ?? "", title: readTitle(header), blocks: [readLoyaltyTracker(effect)] });
+      current = null;
+    } else {
+      const block = readBlock(effect);
+      if (!block) continue;
+      if (!current) {
+        current = { id: "id" in block ? block.id : "", title: null, blocks: [] };
+        sections.push(current);
+      }
+      current.blocks.push(block);
+    }
+  }
+}
+
+function readTitle(item: RawRecord): CmfSectionTitle | null {
+  const text = asString(item.title);
+  if (!text) return null;
+  const slots = recordOf(item.slots);
+  const slotText = (slot: string, type: string): string | null => asString(asRecords(slots[slot]).find((part) => part.type === type)?.text);
+  return {
+    text,
+    deeplink: asString(recordOf(item.navigation).deeplink) ?? deeplinkOf(item, "titlePress"),
+    label: slotText("leading", "LABEL"),
+    laurel: slotText("trailing", "LAUREL_LEAF"),
+    large: item.variant === "LARGE",
+  };
+}
+
+function readBlock(effect: RawRecord): CmfBlock | null {
+  const id = asString(effect.id) ?? "";
+  switch (kindOf(effect)) {
+    case "CAROUSEL":
+    case "LIST": {
+      const items = readItems(effect.items);
+      if (items.length === 0) return null;
+      return { type: effect.effect_template_name === "CAROUSEL" ? "carousel" : "list", id, density: asString(effect.density), items };
+    }
+    case "TEXT_BLOCK": {
+      const text = cleanMarkdown(asString(effect.markdown) ?? "");
+      return text ? { type: "text", id, text, fontSize: asNumber(effect.font_size) } : null;
+    }
+    case "DIVIDER":
+      return { type: "divider" };
+    case "PROMOBOX":
+      return readPersonalPromotions(effect, id);
+    default:
+      return null;
+  }
+}
+
+function readItems(value: unknown): CmfItem[] {
+  return asArray(value).flatMap((item): CmfItem[] => {
+    if (isProductTile(item)) return [{ type: "product", product: item }];
+    const record = asRecord(item);
+    if (!record) return [];
+    switch (record.type) {
+      case "selling-group": {
+        const recipe = readRscRecipeTile(record);
+        return recipe ? [{ type: "recipe", recipe }] : [];
+      }
+      case "campaign": {
+        const card = readCard(record);
+        return card ? [{ type: "card", card }] : [];
+      }
+      case "list-item": {
+        const link = readLink(record);
+        return link ? [{ type: "link", link }] : [];
+      }
+      case "promo-group-list-item": {
+        const group = readRscGroup(record);
+        return group ? [{ type: "promotionGroup", group }] : [];
+      }
+      case "more":
+        return [{ type: "more", more: readMoreTile(record) }];
+      default:
+        return [];
+    }
+  });
+}
+
+/** Reads a campaign card. Its texts carry the color as tags (`#(WHITE)text#(WHITE)`). */
+function readCard(item: RawRecord): CmfCard | null {
+  const imageId = asString(item.imageId);
+  if (!imageId) return null;
+  const title = asString(item.title);
+  const subtitle = asString(item.subtitle);
+  return {
+    id: asString(item.id) ?? imageId,
+    imageId,
+    title: title ? stripColorTags(title) || null : null,
+    subtitle: subtitle ? stripColorTags(subtitle) || null : null,
+    textColor: extractHighlightColor(title ?? subtitle ?? ""),
+    textPosition: item.copyPlacement === "BOTTOM" ? "bottom" : "top",
+    aspectRatio: readAspectRatio(asString(item.aspectRatio)),
+    deeplink: asString(item.deeplink) ?? deeplinkOf(item, "cardPress"),
+  };
+}
+
+/** Reads a ratio such as `"794:1000"` as width divided by height. */
+function readAspectRatio(ratio: string | null): number | null {
+  const [width, height] = (ratio ?? "").split(":").map(Number);
+  return width > 0 && height > 0 ? width / height : null;
+}
+
+function readLink(item: RawRecord): CmfLink | null {
+  const title = asString(item.title);
+  if (!title) return null;
+  const label = recordOf(item.label);
+  const labelText = asString(label.title);
+  return {
+    id: asString(item.id) ?? title,
+    title,
+    imageId: asString(item.image),
+    deeplink: asString(item.deeplink) ?? deeplinkOf(item, "rowPress"),
+    label: labelText ? { text: labelText, backgroundColor: asString(label.backgroundColor), textColor: asString(label.textColor) } : null,
+    laurel: asString(recordOf(item.laurelLeaf).text),
+  };
+}
+
+function readMoreTile(item: RawRecord): CmfMoreTile {
+  return {
+    id: asString(item.id) ?? "",
+    text: asString(item.text),
+    deeplink: deeplinkOf(item, "tilePress"),
+    imageIds: asRecords(item.previewItems).flatMap((preview) => asString(preview.imageId) ?? []),
+    totalCount: asNumber(item.totalItemsCount),
+  };
+}
+
+/** Reads the personal promotions box. The number left to pick is in the activation snapshot. */
+function readPersonalPromotions(effect: RawRecord, id: string): CmfPersonalPromotions | null {
+  const items = readItems(effect.items);
+  if (items.length === 0) return null;
+  return {
+    type: "personalPromotions",
+    id,
+    title: asString(effect.title) ?? "",
+    deeplink: asString(effect.deeplink),
+    remaining: asNumber(recordOf(effect.activationSnapshot).remainingActivations),
+    max: asNumber(recordOf(effect.counter).maxActivations),
+    items,
+  };
+}
+
+function readLoyaltyTracker(effect: RawRecord): CmfLoyaltyTracker {
+  const viewModel = recordOf(effect.viewModel);
+  const headline = recordOf(viewModel.headline);
+  const pointsLabel = recordOf(viewModel.pointsLabel);
+  const footer = recordOf(viewModel.footer);
+  const footerMessage = asString(footer.message);
+  return {
+    type: "loyaltyTracker",
+    backgroundImageId: asString(viewModel.backgroundImageId),
+    headline: { prefix: asString(headline.prefix) ?? "", highlight: asString(headline.highlight) ?? "" },
+    points: asNumber(viewModel.points),
+    pointsLabel: { prefix: asString(pointsLabel.prefix) ?? "", suffix: asString(pointsLabel.suffix) ?? "" },
+    footer: footerMessage ? { message: footerMessage, iconImageId: asString(footer.iconImageId) } : null,
+  };
+}
+
+/** The deep link of an item's `open-deeplink` action in an interaction slot, e.g. `cardPress`. */
+function deeplinkOf(item: RawRecord, slot: string): string | null {
+  const actions = asRecords(recordOf(recordOf(recordOf(item.interaction).slots)[slot]).actions);
+  const action = actions.find((candidate) => candidate.type === "open-deeplink");
+  return asString(recordOf(action?.payload).deeplink);
+}

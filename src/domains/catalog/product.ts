@@ -6,6 +6,7 @@ import type { CountryCode } from "../../types/common";
 import { ProductNotFoundError } from "../../errors/product-not-found-error";
 import { getComparisonPrice } from "./comparison-price";
 import { readNutritionRows } from "./nutrition";
+import { isProductTile } from "./tiles";
 import { readRscPriceRanges, tileQuantity, toCents } from "./search";
 import {
   accordionItems,
@@ -518,12 +519,6 @@ function readRscPromotion(vm: RawRecord): ProductPromotion | null {
     }
   }
   return null;
-}
-
-/** Whether a value is a parsed product tile; the RSC content parser turns sellable tiles into these. */
-function isProductTile(value: unknown): value is ProductTile {
-  const tile = recordOf(value);
-  return typeof tile.id === "string" && typeof tile.name === "string" && typeof tile.displayPrice === "number";
 }
 
 /**

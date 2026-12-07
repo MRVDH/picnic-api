@@ -1,7 +1,10 @@
 import type HttpClient from "../../http-client";
 import type { PageClient } from "../../pages/page-client";
 import type { Page } from "../../pages/types";
-import { RawBootstrapData, RawDeeplinkResolution, MessageDisplayPosition, RawMessages } from "./types";
+import { CmfPage, RawBootstrapData, RawDeeplinkResolution, MessageDisplayPosition, RawMessages } from "./types";
+import { extractCmfPage } from "./cmf-page";
+
+const HOME_PAGE_ID = "home_page_root";
 
 export class AppService {
   constructor(
@@ -30,6 +33,10 @@ export class AppService {
    * `unavailability-replacements-page-root`, `product-details-page-root?id=<selling_unit_id>`
    * and most theme pages.
    *
+   * Of these, `home_page_root`, `promo-page-root`, the theme pages and pages such as
+   * `nl-stats-2026` are CMF pages: their content is data that one client component renders, not a
+   * tree of components. `getHomePage` and `catalog.getProductPage` read them into a {@link CmfPage}.
+   *
    * Pages known to be Fusion: `purchases-page-root`, `meals-page-root`, `cookbook-page-content`,
    * `slot-selector-root`, `parcels-overview-page-root`, `aisle-deep-dive?aisle_id=<id>`,
    * `selling-group-details-page?selling_group_id=<id>` and
@@ -38,6 +45,18 @@ export class AppService {
    */
   getPage(pageId: string): Promise<Page> {
     return this.pages.getPage(pageId);
+  }
+
+  /**
+   * Returns the home page as the app's "Ontdek" tab shows it (`home_page_root`): the sections Picnic
+   * picks for the customer, such as campaign cards, rows of products and recipes, the loyalty points
+   * card, the personal promotions and the shortcuts. The page is a CMF page (see {@link CmfPage}).
+   * @throws {UnexpectedPageFormatError} When Picnic serves the page as a Fusion page.
+   */
+  async getHomePage(): Promise<CmfPage> {
+    const page = extractCmfPage(await this.pages.getRscContent(HOME_PAGE_ID));
+    if (!page) throw new Error(`Page "${HOME_PAGE_ID}" is an RSC page without CMF content.`);
+    return page;
   }
 
   /**

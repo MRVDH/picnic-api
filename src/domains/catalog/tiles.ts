@@ -18,6 +18,12 @@ const LABEL_CONTAINER_ID = "selling-unit-label-container";
 /** The font of symbols in texts, e.g. the ">" after a tile's name. */
 const SYMBOL_FONT = "PicnicSymbols";
 
+/** Whether a value of an RSC page is a product tile; the RSC content parser turns sellable tiles into {@link ProductTile}s. */
+export function isProductTile(value: unknown): value is ProductTile {
+  const tile = recordOf(value);
+  return typeof tile.id === "string" && typeof tile.name === "string" && typeof tile.displayPrice === "number";
+}
+
 /** Whether a node of a Fusion page is a product tile: a PML component with `SELLING_UNIT_TILE` content. */
 export const isFusionProductTile = (node: PmlNode): boolean => node.type === "PML" && recordOf(node.content).type === "SELLING_UNIT_TILE";
 
