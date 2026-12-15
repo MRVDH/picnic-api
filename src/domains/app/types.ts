@@ -256,13 +256,21 @@ export type CmfPage = {
   pageId: string;
   /** Theme colors of the page: design tokens and palette names (`YELLOW2`) to hex values. */
   tokens: Record<string, string>;
+  /** The tabs the app divides the sections over, with the first one open; empty when the page has no tabs. */
+  tabs: CmfTab[];
+  /** The sections of all tabs; a section's `tabId` has the tab it is in. */
   sections: CmfSection[];
 };
+
+/** A tab of a CMF page, e.g. "Supermarkt" and "Versmarkt" on the home page. */
+export type CmfTab = { id: string; title: string };
 
 /** A section of a CMF page: an optional title and the blocks below it. */
 export type CmfSection = {
   /** The id of the section's title or first block, e.g. `home_07_usuals_title`; can be empty. */
   id: string;
+  /** The id of the tab the section is in, or `null` when it is outside tabs. */
+  tabId: string | null;
   title: CmfSectionTitle | null;
   blocks: CmfBlock[];
 };
@@ -283,7 +291,7 @@ export type CmfSectionTitle = {
 /** A block of a section. */
 export type CmfBlock =
   | {
-      /** A row that scrolls sideways, or items below each other. */
+      /** A row that scrolls sideways (or cards to swipe through), or items below each other. */
       type: "carousel" | "list";
       id: string;
       /** How large the app shows the items, e.g. "featured" (hero cards), "prominent", "regular" or "compact"; `null` for the default. */
