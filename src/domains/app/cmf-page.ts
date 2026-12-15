@@ -1,11 +1,11 @@
 import { RawRecord, asArray, asNumber, asRecord, asRecords, asString, recordOf } from "../../raw";
-import { collectCmfEffects, isCmfPage } from "../../pages/cmf";
+import { collectCmfEffects, isCmfPage, tabsOf } from "../../pages/cmf";
 import { cleanMarkdown, extractHighlightColor, stripColorTags } from "../../pages/pml";
 import type { RscPageContent } from "../../pages/types";
 import { readRscGroup } from "../catalog/promotion-group";
 import { isProductTile } from "../catalog/tiles";
 import { readRscRecipeTile } from "../recipe/lists";
-import type { CmfBlock, CmfCard, CmfItem, CmfLink, CmfLoyaltyTracker, CmfMoreTile, CmfPage, CmfPersonalPromotions, CmfSection, CmfSectionTitle } from "./types";
+import type { CmfBlock, CmfCard, CmfItem, CmfLink, CmfLoyaltyTracker, CmfMoreTile, CmfPage, CmfPersonalPromotions, CmfSection, CmfSectionTitle, CmfTab } from "./types";
 
 /** An effect's kind: its template name (`PAGE_LAYOUT`, `CAROUSEL`) or, for items, its type (`section-title`). */
 const kindOf = (effect: RawRecord): string | null => asString(effect.effect_template_name) ?? asString(effect.type);
@@ -16,10 +16,16 @@ export type CmfLayout = { id: string };
 /** A section of a CMF page and the outermost layout it is in, or `null` when it is in none. */
 export type CmfLaidOutSection = { layout: CmfLayout | null; section: CmfSection };
 
-/** Reads a CMF page into its sections (see {@link readCmfSections}), or returns `null` when the content isn't a CMF page. */
+/** Reads a CMF page into its tabs and sections (see {@link readCmfSections}), or returns `null` when the content isn't a CMF page. */
 export function extractCmfPage(content: RscPageContent): CmfPage | null {
   if (!isCmfPage(content)) return null;
-  return { pageId: content.pageId, tokens: content.tokens, sections: readCmfSections(content).map(({ section }) => section) };
+  return { pageId: content.pageId, tokens: content.tokens, tabs: readTabs(content), sections: readCmfSections(content).map(({ section }) => section) };
+}
+
+function readTabs(content: RscPageContent): CmfTab[] {
+  return collectCmfEffects(content)
+    .flatMap(({ component }) => tabsOf(component))
+    .map((tab) => ({ id: asString(tab.id) ?? "", title: asString(tab.title) ?? "" }));
 }
 
 /**
@@ -28,35 +34,39 @@ export function extractCmfPage(content: RscPageContent): CmfPage | null {
  * - a `PAGE_LAYOUT` holds a section's effects: its `section-title` item starts the section;
  * - a `section-title` outside a layout starts a section that the effects after it join;
  * - a `LOYALTY_POINTS_TRACKER` is a section of its own, titled by its header;
- * - `CAROUSEL`, `LIST`, `TEXT_BLOCK`, `DIVIDER` and `PROMOBOX` are blocks.
+ * - `CAROUSEL`, `SWIPEABLE_STACK_CONTAINER` (cards to swipe through), `LIST`, `TEXT_BLOCK`, `DIVIDER`
+ *   and `PROMOBOX` are blocks.
+ * A section has the effects of one tab.
  * Other effects, such as the action bar and scroll markers, and items of unknown types are left out,
  * and so are sections without blocks.
  */
 export function readCmfSections(content: RscPageContent): CmfLaidOutSection[] {
   const sections: CmfLaidOutSection[] = [];
-  readEffects(collectCmfEffects(content), sections, null);
+  const byTab = new Map<string | null, RawRecord[]>();
+  for (const { component, tabId } of collectCmfEffects(content)) byTab.set(tabId, [...(byTab.get(tabId) ?? []), component]);
+  for (const [tabId, effects] of byTab) readEffects(effects, sections, null, tabId);
   return sections.filter(({ section }) => section.blocks.length > 0);
 }
 
-function readEffects(effects: RawRecord[], sections: CmfLaidOutSection[], layout: CmfLayout | null): void {
+function readEffects(effects: RawRecord[], sections: CmfLaidOutSection[], layout: CmfLayout | null, tabId: string | null): void {
   let current: CmfSection | null = null;
   for (const effect of effects) {
     const kind = kindOf(effect);
     if (kind === "section-title") {
-      current = { id: asString(effect.id) ?? "", title: readTitle(effect), blocks: [] };
+      current = { id: asString(effect.id) ?? "", tabId, title: readTitle(effect), blocks: [] };
       sections.push({ layout, section: current });
     } else if (kind === "PAGE_LAYOUT") {
-      readEffects(asRecords(effect.items), sections, layout ?? { id: asString(effect.id) ?? "" });
+      readEffects(asRecords(effect.items), sections, layout ?? { id: asString(effect.id) ?? "" }, tabId);
       current = null;
     } else if (kind === "LOYALTY_POINTS_TRACKER") {
       const header = recordOf(effect.header);
-      sections.push({ layout, section: { id: asString(header.id) ?? "", title: readTitle(header), blocks: [readLoyaltyTracker(effect)] } });
+      sections.push({ layout, section: { id: asString(header.id) ?? "", tabId, title: readTitle(header), blocks: [readLoyaltyTracker(effect)] } });
       current = null;
     } else {
       const block = readBlock(effect);
       if (!block) continue;
       if (!current) {
-        current = { id: "id" in block ? block.id : "", title: null, blocks: [] };
+        current = { id: "id" in block ? block.id : "", tabId, title: null, blocks: [] };
         sections.push({ layout, section: current });
       }
       current.blocks.push(block);
@@ -85,10 +95,11 @@ function readBlock(effect: RawRecord): CmfBlock | null {
   const kind = kindOf(effect);
   switch (kind) {
     case "CAROUSEL":
+    case "SWIPEABLE_STACK_CONTAINER":
     case "LIST": {
       const items = readItems(effect.items);
       if (items.length === 0) return null;
-      return { type: kind === "CAROUSEL" ? "carousel" : "list", id, density: asString(effect.density), items };
+      return { type: kind === "LIST" ? "list" : "carousel", id, density: asString(effect.density), items };
     }
     case "TEXT_BLOCK": {
       const markdown = asString(effect.markdown) ?? "";

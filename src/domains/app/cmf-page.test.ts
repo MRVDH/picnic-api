@@ -70,9 +70,11 @@ describe("extractCmfPage", () => {
     const page = extractCmfPage(content);
 
     expect(page?.tokens).toEqual({ YELLOW2: "#FFE16B" });
+    expect(page?.tabs).toEqual([]);
     expect(page?.sections).toEqual([
       {
         id: "hero_content",
+        tabId: null,
         title: null,
         blocks: [
           {
@@ -99,6 +101,7 @@ describe("extractCmfPage", () => {
       },
       {
         id: "usuals_title",
+        tabId: null,
         title: { text: "Opnieuw bestellen", deeplink: "app.picnic://store/page;id=purchases-page-root", label: null, laurel: null, large: true },
         blocks: [
           {
@@ -138,9 +141,10 @@ describe("extractCmfPage", () => {
     );
 
     expect(extractCmfPage(content)?.sections).toEqual([
-      { id: "intro", title: null, blocks: [{ type: "text", id: "intro", text: "Melkboer", fontSize: 28, bold: true }] },
+      { id: "intro", tabId: null, title: null, blocks: [{ type: "text", id: "intro", text: "Melkboer", fontSize: 28, bold: true }] },
       {
         id: "shortcuts_title",
+        tabId: null,
         title: { text: "Snel naar", deeplink: null, label: null, laurel: null, large: false },
         blocks: [
           {
@@ -214,6 +218,7 @@ describe("extractCmfPage", () => {
 
     expect(loyalty).toEqual({
       id: "loyalty_header",
+      tabId: null,
       title: { text: "Spaaractie", deeplink: "app.picnic://store/page;id=loyalty-page", label: null, laurel: null, large: false },
       blocks: [
         {
@@ -237,6 +242,40 @@ describe("extractCmfPage", () => {
       items: [{ type: "product", product: rscTile("s2") }],
     });
     expect(deals.blocks[1]).toMatchObject({ type: "carousel", items: [{ type: "recipe", recipe: { id: "r1", name: "Curry", imageId: "recipes/r1", tags: ["30 min"], cookingTimeMinutes: 30 } }] });
+  });
+
+  it("reads the tabs and gives each section the tab it is in", () => {
+    const tabItem = (tabIndex: number, itemIndex: number, component: unknown) => ({ type: "TAB_ITEM_RESOLVED", rootIndex: 0, componentIndex: 1, tabIndex, itemIndex, component });
+    const title = (id: string) => ({ id, type: "section-title", title: id });
+    const row = (id: string, effect_template_name = "CAROUSEL") => ({ id, effect_template_name, items: [rscTile("s1")] });
+    const content = homePage(
+      resolvedEffect(0, { id: "intro", effect_template_name: "TEXT_BLOCK", markdown: "Hallo" }),
+      resolvedEffect(1, {
+        id: "stores",
+        effect_template_name: "LAYOUT_TAB_CONTAINER",
+        tabs: [
+          { id: "supermarket", title: "Supermarkt" },
+          { id: "freshmarket", title: "Versmarkt" },
+        ],
+      }),
+      tabItem(1, 0, { id: "meals", effect_template_name: "PAGE_LAYOUT", items: [title("meals_title"), row("meals_stack", "SWIPEABLE_STACK_CONTAINER")] }),
+      tabItem(0, 2, row("usuals_row")),
+      tabItem(0, 0, {}),
+      tabItem(0, 1, title("usuals_title")),
+      { type: "TAB_EMPTY", rootIndex: 0, componentIndex: 1, tabIndex: 1 },
+    );
+
+    const page = extractCmfPage(content);
+
+    expect(page?.tabs).toEqual([
+      { id: "supermarket", title: "Supermarkt" },
+      { id: "freshmarket", title: "Versmarkt" },
+    ]);
+    expect(page?.sections).toMatchObject([
+      { id: "intro", tabId: null },
+      { id: "usuals_title", tabId: "supermarket", blocks: [{ type: "carousel", id: "usuals_row" }] },
+      { id: "meals_title", tabId: "freshmarket", blocks: [{ type: "carousel", id: "meals_stack" }] },
+    ]);
   });
 
   it("returns null for an RSC page that isn't a CMF page", () => {
