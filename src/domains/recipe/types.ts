@@ -109,8 +109,9 @@ export type RecipeSummary = {
 
 /** A row of recipes on the cookbook home, e.g. "Uitgelicht deze week". */
 export type RecipeListSection = {
+  /** The title, or "" when the app shows the row without one. */
   title: string;
-  /** The selected filter pill of the row, e.g. "Voor jou", or null. The other pills load in the app. */
+  /** The selected filter pill of the row, e.g. "Voor jou", or null. The recipes are the ones of this pill. */
   pill: string | null;
   recipes: RecipeSummary[];
 };

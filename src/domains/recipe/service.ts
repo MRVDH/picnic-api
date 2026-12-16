@@ -47,6 +47,7 @@ import { isProductNotFoundError } from "../../errors/product-not-found-error";
 import { extractRecipes, extractRecipeDetails, extractSuggestedImages } from "./recipe";
 import { findSuspensePageId } from "../../pages/pml";
 import { extractFusionRecipeCategory, extractFusionRecipeCategoryGroup, extractRecipeCategory, extractRecipeCategoryGroup, extractRecipeOverview, extractRecipeTiles } from "./lists";
+import { extractRscRecipeOverview } from "./overview";
 
 export class RecipeService {
   constructor(
@@ -55,11 +56,6 @@ export class RecipeService {
     /** Reads the product pages that ingredient names fall back to. */
     private catalog: CatalogService,
   ) {}
-
-  /** Fetches the cookbook home (`meals-page-root`, Fusion). */
-  private getRecipesPage(): Promise<FusionPage> {
-    return this.pages.getFusionPage("meals-page-root");
-  }
 
   /**
    * Fetches the cookbook page (`cookbook-page-content`, Fusion), which lists the user's recipes
@@ -96,10 +92,12 @@ export class RecipeService {
   /**
    * Returns the cookbook home as the app shows it: the rows of recipes (each with its selected
    * filter pill) and the category tree, whose links open {@link getRecipeCategory} and
-   * {@link getRecipeCategoryGroup}.
+   * {@link getRecipeCategoryGroup}. Picnic serves the page (`meals-page-root`) as RSC; the Fusion
+   * reader stays for accounts that still get a Fusion page.
    */
   async getRecipeOverview(): Promise<RecipeOverview> {
-    return extractRecipeOverview(await this.getRecipesPage());
+    const page = await this.pages.getPage("meals-page-root");
+    return page.format === "rsc" ? extractRscRecipeOverview(page.content) : extractRecipeOverview(page.page);
   }
 
   /**

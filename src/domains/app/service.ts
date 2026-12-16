@@ -28,16 +28,17 @@ export class AppService {
    * Pages known to be RSC: `home_page_root`, `category-tree-root`, `subcategory-page?category_id=<id>`,
    * `category-product-overview?category_id=<id>`, `promotion-category-page?category_id=<id>`,
    * `profile-root`, `promo-page-root`, `promo-group-deep-dive?promo_group_id=<id>`,
-   * `search-page-results?search_term=<term>`, `search-page-index`, `meals-category-page`,
-   * `meals-category-group-page`, `basket-recommendations-root`,
+   * `search-page-results?search_term=<term>`, `search-page-index`, `meals-page-root`,
+   * `meals-category-page`, `meals-category-group-page`, `purchased-deep-dive-page`,
+   * `basket-recommendations-root`,
    * `unavailability-replacements-page-root`, `product-details-page-root?id=<selling_unit_id>`
    * and most theme pages.
    *
-   * Of these, `home_page_root`, `promo-page-root`, the theme pages and pages such as
+   * Of these, `home_page_root`, `promo-page-root`, `meals-page-root`, the theme pages and pages such as
    * `nl-stats-2026` are CMF pages: their content is data that one client component renders, not a
    * tree of components. `getHomePage` and `catalog.getProductPage` read them into a {@link CmfPage}.
    *
-   * Pages known to be Fusion: `purchases-page-root`, `meals-page-root`, `cookbook-page-content`,
+   * Pages known to be Fusion: `purchases-page-root`, `cookbook-page-content`,
    * `slot-selector-root`, `parcels-overview-page-root`, `aisle-deep-dive?aisle_id=<id>`,
    * `selling-group-details-page?selling_group_id=<id>` and
    * `parcel-tracking-page-root?parcel_id=<id>`.

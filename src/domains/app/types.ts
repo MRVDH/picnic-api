@@ -309,8 +309,17 @@ export type CmfBlock =
       bold: boolean;
     }
   | { type: "divider" }
+  | CmfTabs
   | CmfPersonalPromotions
   | CmfLoyaltyTracker;
+
+/** A row with filter pills above it, e.g. "Voor jou" and "Nieuw" on the cookbook home: one block per pill. */
+export type CmfTabs = {
+  type: "tabs";
+  id: string;
+  /** The tabs in order, with the first one selected; never empty. */
+  tabs: { id: string; title: string; block: CmfBlock }[];
+};
 
 /** The personal promotions the customer picks from ("Keuzekorting"). */
 export type CmfPersonalPromotions = {
