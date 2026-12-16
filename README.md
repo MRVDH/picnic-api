@@ -34,7 +34,7 @@ const picnicClient = new PicnicClient({
   authKey: "...",    // An existing auth key to skip the login step.
   apiVersion: "15",  // The API version (defaults to "15").
   url: "...",        // A custom base URL (defaults to https://storefront-prod.<countryCode>.picnicinternational.com/api/<apiVersion>).
-  deviceId: "...",   // Custom device identifier for x-picnic-did header. (defaults to "3C417201548B2E3B")
+  deviceId: "...",   // Your own device identifier for the x-picnic-did header: 16 hex characters. (defaults to an id shared by all users)
   agent: "...",      // Custom agent string for x-picnic-agent header. (defaults to a recent app version)
   timeout: 30000,    // Milliseconds before a request fails with a TimeoutError (defaults to 30000).
 });
@@ -63,6 +63,8 @@ const results = await picnicClient.catalog.getSearchResults("Affligem blond");
 // Add a product to the cart; returns the updated cart
 const cart = await picnicClient.cart.addProductToCart("s11295810", 2);
 ```
+
+> **Note:** Picnic blocks clients that send too many requests, for minutes up to hours. Spread them out, and stop when an error has `blocked` set.
 
 ### Pages (Fusion and RSC)
 
