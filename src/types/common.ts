@@ -3,6 +3,11 @@ export type ApiConfig = {
   apiVersion?: string;
   authKey?: string;
   url?: string;
+  /**
+   * The device id, sent as `x-picnic-did`. The app uses its phone's Android id: 16 hexadecimal
+   * characters that stay the same. The default is shared by everyone who uses this library, so set
+   * your own and keep it. Picnic ties some data to it, such as reminders.
+   */
   deviceId?: string;
   agent?: string;
   /** How long a request may take, in milliseconds, before it fails with a `TimeoutError`. Default: 30000. */

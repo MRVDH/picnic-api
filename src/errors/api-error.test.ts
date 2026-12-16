@@ -42,6 +42,14 @@ describe("PicnicApiError", () => {
     expect(error).toMatchObject({ status: 403, code: null, message: "403 Forbidden - <html>blocked</html>", body: "<html>blocked</html>" });
   });
 
+  it("tells a block by the edge from a 403 by the API and from other HTML errors", () => {
+    const html = "<html>\r\n<head><title>403 Forbidden</title></head></html>";
+
+    expect(new PicnicApiError(403, "Forbidden", html).blocked).toBe(true);
+    expect(new PicnicApiError(403, "Forbidden", '{"error":{"code":"FORBIDDEN"}}').blocked).toBe(false);
+    expect(new PicnicApiError(502, "Bad Gateway", html).blocked).toBe(false);
+  });
+
   it("falls back to the status line for a JSON body without a message", async () => {
     mockFetch.mockResolvedValueOnce(errorResponse(500, "Internal Server Error", "{}"));
 
