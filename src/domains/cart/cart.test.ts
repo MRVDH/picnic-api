@@ -121,6 +121,14 @@ describe("extractCart", () => {
     });
   });
 
+  it("has no name or price for a replacement that Picnic sends with its placeholders", () => {
+    // What `/cart` sends today: the id and image, a placeholder name and a price of 0.
+    const unavailable = { type: "UNAVAILABLE", replacements: [{ id: "s3", name: "irrelevant", image_ids: ["image-s3"], display_price: 0, unit_quantity: "", max_count: 99 }] };
+    const contents = extractCart(cart({ items: [{ type: "ORDER_LINE", id: "line-2", price: 199, display_price: 199, items: [article("s2", { decorators: [unavailable] })] }] }));
+
+    expect(contents.items[0].replacements).toEqual([{ id: "s3", name: null, imageId: "image-s3", displayPrice: null, unitQuantity: "", maxCount: 99 }]);
+  });
+
   it("reads the totals, deposits, fees, the selected slot and the recipes", () => {
     const contents = extractCart(cart());
 

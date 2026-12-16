@@ -1,7 +1,17 @@
-import { extractFusionRecipeCategory, extractFusionRecipeCategoryGroup, extractRecipeCategory, extractRecipeCategoryGroup, extractRecipeOverview, extractRecipeTiles, parseMinutes } from "./lists";
+import {
+  extractCmfRecipeOverview,
+  extractFusionRecipeCategory,
+  extractFusionRecipeCategoryGroup,
+  extractRecipeCategory,
+  extractRecipeCategoryGroup,
+  extractRecipeOverview,
+  extractRecipeTiles,
+  parseMinutes,
+} from "./lists";
 import type { FusionPage } from "../../pages/fusion";
 import type { RscPageContent } from "../../pages/types";
-import { rscNode } from "../../pages/rsc.fixtures";
+import { cmfCollector, cmfContent, resolvedEffect, rscNode } from "../../pages/rsc.fixtures";
+import { extractCmfPage } from "../app/cmf-page";
 
 const schema = (name: string) => `iglu:tech.picnic.snowplow.analytics/${name}/jsonschema/1-0-0`;
 const text = (markdown: string, extra: Record<string, unknown> = {}) => ({ type: "RICH_TEXT", markdown, ...extra });
@@ -119,6 +129,63 @@ describe("recipe lists", () => {
         ],
       },
     ]);
+  });
+
+  it("groups the cookbook home served as a CMF page into recipe rows and category sections", () => {
+    const recipe = (id: string, name: string) => ({
+      id,
+      type: "selling-group",
+      sellableType: "SELLING_GROUP",
+      image: { imageId: `recipes/${id}` },
+      text: { title: { text: name }, tags: [{ text: "20 min" }] },
+    });
+    const link = (title: string, deeplink: string) => ({ id: title, type: "list-item", title, image: `image-${title}`, deeplink });
+    const layout = (id: string, title: string, block: Record<string, unknown>) => ({
+      id,
+      effect_template_name: "PAGE_LAYOUT",
+      items: [
+        { id: `${id}_title`, type: "section-title", title },
+        { id: `${id}_content`, ...block },
+      ],
+    });
+    const content = cmfContent("meals-page-root", [
+      cmfCollector(resolvedEffect(0, layout("kookt", "Picnic Kookt", { effect_template_name: "CAROUSEL", items: [recipe("r1", "Pokébowl"), recipe("r2", "Curry"), recipe("r1", "Pokébowl")] }))),
+      cmfCollector(
+        resolvedEffect(
+          1,
+          layout("pasta", "Pasta & noedels", {
+            effect_template_name: "LIST",
+            items: [
+              link("Pasta", "app.picnic://store/page;id=meals-category-page,category_id=c1"),
+              link("Gnocchi & orzo", "app.picnic://store/page;id=meals-category-group-page,group_name=Gnocchi%20%26%20orzo"),
+              link("Aanbiedingen", "app.picnic://store/page;id=promo-page-root"),
+            ],
+          }),
+        ),
+      ),
+    ]);
+
+    expect(extractCmfRecipeOverview(extractCmfPage(content)!)).toEqual({
+      sections: [
+        {
+          title: "Picnic Kookt",
+          pill: null,
+          recipes: [
+            { id: "r1", name: "Pokébowl", imageType: null, imageId: "recipes/r1", subtitle: null, tags: ["20 min"], cookingTimeMinutes: 20 },
+            { id: "r2", name: "Curry", imageType: null, imageId: "recipes/r2", subtitle: null, tags: ["20 min"], cookingTimeMinutes: 20 },
+          ],
+        },
+      ],
+      categorySections: [
+        {
+          title: "Pasta & noedels",
+          categories: [
+            { type: "category", id: "c1", name: "Pasta", imageId: "image-Pasta" },
+            { type: "group", id: "Gnocchi & orzo", name: "Gnocchi & orzo", imageId: "image-Gnocchi & orzo" },
+          ],
+        },
+      ],
+    });
   });
 
   it("reads a category page and a category group page", () => {

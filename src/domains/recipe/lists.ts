@@ -1,6 +1,7 @@
 import { asRecord, asString } from "../../raw";
 import type { FusionPage } from "../../pages/fusion";
 import type { RscPageContent } from "../../pages/types";
+import type { CmfPage } from "../app/types";
 import { findRscNode } from "../../pages/rsc";
 import { analyticsContexts, cleanMarkdown, findNode, PmlNode, walkNodes } from "../../pages/pml";
 import type { RecipeCategory, RecipeCategoryGroup, RecipeCategoryLink, RecipeCategorySection, RecipeImageType, RecipeListSection, RecipeOverview, RecipeSummary } from "./types";
@@ -105,7 +106,7 @@ function categoryLink(deeplink: string, name: string, imageId: string | null): R
 }
 
 /**
- * Reads the cookbook home (`meals-page-root`). Its recipe rows tag each tile with the row
+ * Reads the cookbook home served as Fusion (`meals-page-root`). Its recipe rows tag each tile with the row
  * ("assortment aisle") and the selected pill; the category tree has list items that link to
  * categories, under a heading ("page section").
  */
@@ -149,6 +150,32 @@ export function extractRecipeOverview(page: FusionPage): RecipeOverview {
     sections: [...sections.values()].sort((a, b) => a.rank - b.rank).map(({ title, pill, recipes }) => ({ title, pill, recipes })),
     categorySections: [...categorySections.values()],
   };
+}
+
+/**
+ * Reads the cookbook home served as RSC (`meals-page-root`), a CMF page read by `extractCmfPage`.
+ * A section with recipe tiles is a recipe row (e.g. "Picnic Kookt"); a section with links to
+ * categories or category groups is a category section (e.g. "Pasta & noedels"). The rows have no
+ * selected pill on this page, so `pill` is null.
+ */
+export function extractCmfRecipeOverview(page: CmfPage): RecipeOverview {
+  const sections: RecipeListSection[] = [];
+  const categorySections: RecipeCategorySection[] = [];
+  for (const section of page.sections) {
+    const title = section.title?.text ?? "";
+    const items = section.blocks.flatMap((block) => (block.type === "list" || block.type === "carousel" ? block.items : []));
+    const recipes = new Map<string, RecipeSummary>();
+    const categories: RecipeCategoryLink[] = [];
+    for (const item of items) {
+      if (item.type === "recipe" && !recipes.has(item.recipe.id)) recipes.set(item.recipe.id, item.recipe);
+      if (item.type !== "link" || !item.link.deeplink) continue;
+      const link = categoryLink(item.link.deeplink, item.link.title, item.link.imageId);
+      if (link && !categories.some((c) => c.type === link.type && c.id === link.id)) categories.push(link);
+    }
+    if (recipes.size > 0) sections.push({ title, pill: null, recipes: [...recipes.values()] });
+    if (categories.length > 0) categorySections.push({ title, categories });
+  }
+  return { sections, categorySections };
 }
 
 /** The title in a Fusion page's header bar, or null. */

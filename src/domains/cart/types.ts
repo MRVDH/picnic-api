@@ -255,11 +255,11 @@ export type CartLineLabel = {
  */
 export type CartReplacement = {
   id: string;
-  /** @deprecated Picnic sends a placeholder ("irrelevant"). Use `cart.getReplacements` for the name. */
-  name: string;
+  /** `null`: Picnic sends a placeholder ("irrelevant") instead of the name. Use `cart.getReplacements` for the name. */
+  name: string | null;
   imageId: string | null;
-  /** @deprecated Picnic sends 0. Use `cart.getReplacements` for the price. */
-  displayPrice: number;
+  /** `null`: Picnic sends 0 instead of the price. Use `cart.getReplacements` for the price in cents. */
+  displayPrice: number | null;
   unitQuantity: string;
   maxCount: number;
 };

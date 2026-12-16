@@ -125,11 +125,17 @@ export type ProductTile = {
   /** Whether the product can't be ordered at the moment. */
   isUnavailable: boolean;
   /**
-   * Picnic's `numberOfOrders` field. It has the same value on every tile of a response, so it is not
-   * how often the product was ordered (probably the customer's total number of orders). Products
-   * the customer bought before are in the section with type "RFY".
+   * The customer's total number of orders, not how often this product was ordered: Picnic puts the
+   * same value on every tile of a page, also on products the customer never bought. `null` on Fusion
+   * tiles. Products the customer bought before are in the search section with type "RFY".
    */
   numberOfOrders: number | null;
+  /**
+   * How many of the product were in the customer's last order of it (Picnic's `rebuyCount`). The app
+   * shows it on the tile's image (a `REBUY_COUNT` label) when it is more than 1. Picnic sends 1 for
+   * products the customer never ordered, so 1 doesn't mean it was ordered. Absent on Fusion tiles.
+   */
+  lastOrderQuantity?: number;
   /** The deposit in cents, e.g. 60 for a pack of six bottles; absent when the product has none. */
   deposit?: number;
 };

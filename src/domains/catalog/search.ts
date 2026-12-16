@@ -130,6 +130,7 @@ export function readSellableTile(tile: RawRecord): ProductTile | null {
     .join(TILE_SUFFIX_SEPARATOR);
   // The deposit is in the context the tile sends with its interactions, in cents.
   const deposit = asNumber(recordOf(recordOf(tile.interaction).context).deposit);
+  const lastOrderQuantity = asNumber(tile.rebuyCount);
 
   return {
     id,
@@ -152,6 +153,7 @@ export function readSellableTile(tile: RawRecord): ProductTile | null {
     ),
     isUnavailable: tile.unavailability !== null && tile.unavailability !== undefined,
     numberOfOrders: asNumber(tile.numberOfOrders),
+    ...(lastOrderQuantity !== null && { lastOrderQuantity }),
     ...(deposit !== null && { deposit }),
   };
 }

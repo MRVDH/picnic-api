@@ -41,12 +41,25 @@ import type {
   RawUserDefinedRecipeImageUploadResult,
 } from "./types";
 import { FusionPage, FusionPageLayout } from "../../pages/fusion";
+import type { Page } from "../../pages/types";
 import type { PageClient } from "../../pages/page-client";
 import type { CatalogService } from "../catalog/service";
 import { isProductNotFoundError } from "../../errors/product-not-found-error";
 import { extractRecipes, extractRecipeDetails, extractSuggestedImages } from "./recipe";
 import { findSuspensePageId } from "../../pages/pml";
-import { extractFusionRecipeCategory, extractFusionRecipeCategoryGroup, extractRecipeCategory, extractRecipeCategoryGroup, extractRecipeOverview, extractRecipeTiles } from "./lists";
+import {
+  extractCmfRecipeOverview,
+  extractFusionRecipeCategory,
+  extractFusionRecipeCategoryGroup,
+  extractRecipeCategory,
+  extractRecipeCategoryGroup,
+  extractRecipeOverview,
+  extractRecipeTiles,
+} from "./lists";
+import { extractCmfPage } from "../app/cmf-page";
+
+/** The cookbook home. */
+const RECIPES_PAGE_ID = "meals-page-root";
 
 export class RecipeService {
   constructor(
@@ -56,9 +69,9 @@ export class RecipeService {
     private catalog: CatalogService,
   ) {}
 
-  /** Fetches the cookbook home (`meals-page-root`, Fusion). */
-  private getRecipesPage(): Promise<FusionPage> {
-    return this.pages.getFusionPage("meals-page-root");
+  /** Fetches the cookbook home (`meals-page-root`), which Picnic serves as RSC (a CMF page) or as Fusion. */
+  private getRecipesPage(): Promise<Page> {
+    return this.pages.getPage(RECIPES_PAGE_ID);
   }
 
   /**
@@ -96,10 +109,15 @@ export class RecipeService {
   /**
    * Returns the cookbook home as the app shows it: the rows of recipes (each with its selected
    * filter pill) and the category tree, whose links open {@link getRecipeCategory} and
-   * {@link getRecipeCategoryGroup}.
+   * {@link getRecipeCategoryGroup}. Picnic serves the page as RSC (a CMF page) or as Fusion; on the
+   * RSC page the rows have no selected pill.
    */
   async getRecipeOverview(): Promise<RecipeOverview> {
-    return extractRecipeOverview(await this.getRecipesPage());
+    const page = await this.getRecipesPage();
+    if (page.format === "fusion") return extractRecipeOverview(page.page);
+    const cmf = extractCmfPage(page.content);
+    if (!cmf) throw new Error(`Page "${RECIPES_PAGE_ID}" is an RSC page without CMF content.`);
+    return extractCmfRecipeOverview(cmf);
   }
 
   /**
