@@ -46,6 +46,33 @@ describe("CatalogService.getSearchResults", () => {
   });
 });
 
+describe("CatalogService.getSuggestions", () => {
+  const suggestion = (text: string, origin: string) => ({ suggestion: text, origin, rank: 1, searchQuery: "melk" });
+
+  it("runs the fetchSuggestions action of the search page and returns each text once", async () => {
+    const rsc = fakeRsc();
+    rsc.findServerActionId.mockResolvedValue("act_fetchSuggestions_1");
+    rsc.runServerAction.mockResolvedValue(parseRscPayload(`0:${JSON.stringify([suggestion("melk", "HISTORY"), suggestion("melk", "DEFAULT"), suggestion("volle melk", "DEFAULT")])}`));
+    const catalog = new CatalogService(new HttpClient(), rsc as unknown as PageClient);
+
+    expect(await catalog.getSuggestions("melk")).toEqual([
+      { type: "SEARCH_SUGGESTION", id: "melk", suggestion: "melk", origin: "HISTORY" },
+      { type: "SEARCH_SUGGESTION", id: "volle melk", suggestion: "volle melk", origin: "DEFAULT" },
+    ]);
+    expect(rsc.runServerAction).toHaveBeenCalledWith("act_fetchSuggestions_1", ["melk"], "v1");
+  });
+
+  it("uses /suggest when the search page is a Fusion page", async () => {
+    const http = new HttpClient();
+    const sendRequest = jest.spyOn(http, "sendRequest").mockResolvedValue([{ type: "SEARCH_SUGGESTION", id: "milch", suggestion: "milch" }]);
+    const pages = { load: jest.fn().mockResolvedValue({ format: "fusion", pageId: "search-page-index", page: {} }) };
+    const catalog = new CatalogService(http, pages as unknown as PageClient);
+
+    expect(await catalog.getSuggestions("milch")).toEqual([{ type: "SEARCH_SUGGESTION", id: "milch", suggestion: "milch", origin: "DEFAULT" }]);
+    expect(sendRequest).toHaveBeenCalledWith("GET", "/suggest?search_term=milch");
+  });
+});
+
 describe("CatalogService.getSearchResults on a Fusion search page", () => {
   /** A Fusion search page with products, sorted by `sorting`. */
   const fusionSearchPage = (sorting: string) => ({

@@ -9,6 +9,12 @@ import type { Page, RscPageContent } from "./types";
 export type LoadedPage = { format: "fusion"; pageId: string; page: unknown } | { format: "rsc"; pageId: string; payload: RscPage };
 
 /**
+ * Server action ids found per chunk and action name (`<chunk>#<action>`), `null` when absent. Shared
+ * by all clients: chunks are public, immutable files, and a server often makes a client per request.
+ */
+const serverActionIds = new Map<string, string | null>();
+
+/**
  * Fetches pages the way the app does: one request to `/pages/<id>`, which Picnic answers with a
  * Fusion page or an RSC payload depending on the page and the `x-picnic-agent` version. Also runs
  * the server actions of RSC pages.
@@ -20,8 +26,6 @@ export type LoadedPage = { format: "fusion"; pageId: string; page: unknown } | {
 export class PageClient {
   /** The CDN base URL of RSC client chunks, from the bootstrap data; fetched once. */
   private clientChunkBaseUrl?: Promise<string>;
-  /** Server action ids found per chunk and action name (`<chunk>#<action>`), `null` when absent. */
-  private serverActionIds = new Map<string, string | null>();
 
   constructor(private http: HttpClient) {}
 
@@ -125,7 +129,7 @@ export class PageClient {
    * Finds the id of a server action, e.g. `fetchSearchResults`, the way the app does: in the
    * client chunks of the component that calls it. The chunks are downloaded in parallel; the first
    * one (in module order) that contains the action wins. Chunks are immutable (their ids contain a
-   * hash), so the result per chunk is cached for the lifetime of the client.
+   * hash), so the result per chunk is cached for the lifetime of the process.
    * @param {RscPage} page The page that renders the component.
    * @param {string} modulePath The end of the component's path, e.g. `search-page-content/results/index.tsx`.
    * @param {string} actionName The action's function name, e.g. `fetchSearchResults`.
@@ -138,10 +142,10 @@ export class PageClient {
     const actionIds = await Promise.all(
       chunks.map(async (chunk) => {
         const cacheKey = `${chunk}#${actionName}`;
-        if (!this.serverActionIds.has(cacheKey)) {
-          this.serverActionIds.set(cacheKey, pattern.exec(await this.getClientChunk(chunk))?.[0] ?? null);
+        if (!serverActionIds.has(cacheKey)) {
+          serverActionIds.set(cacheKey, pattern.exec(await this.getClientChunk(chunk))?.[0] ?? null);
         }
-        return this.serverActionIds.get(cacheKey) ?? null;
+        return serverActionIds.get(cacheKey) ?? null;
       }),
     );
     return actionIds.find((actionId) => actionId !== null) ?? null;
