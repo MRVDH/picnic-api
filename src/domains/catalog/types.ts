@@ -4,11 +4,18 @@ import type { CmfPage } from "../app/types";
 
 // ─── Search ───────────────────────────────────────────────────────────────────
 
-export type RawSearchSuggestion = {
+/** A suggestion for a search term, as the app shows it while the user types. */
+export type SearchSuggestion = {
   type: "SEARCH_SUGGESTION";
+  /** The suggestion's text, unique in the list. */
   id: string;
   suggestion: string;
+  /** `"HISTORY"` for a term the user searched for before, `"DEFAULT"` for Picnic's own suggestions. */
+  origin: "HISTORY" | "DEFAULT";
 };
+
+/** @deprecated use {@link SearchSuggestion} */
+export type RawSearchSuggestion = SearchSuggestion;
 
 /** Options for {@link CatalogService.getSearchResults}. */
 export type SearchOptions = {

@@ -5,7 +5,7 @@ import type { RscPageContent } from "../../pages/types";
 import { readRscGroup } from "../catalog/promotion-group";
 import { isProductTile } from "../catalog/tiles";
 import { readRscRecipeTile } from "../recipe/lists";
-import type { CmfBlock, CmfCard, CmfItem, CmfLink, CmfLoyaltyTracker, CmfMoreTile, CmfPage, CmfPersonalPromotions, CmfSection, CmfSectionTitle, CmfTab } from "./types";
+import type { CmfBlock, CmfCard, CmfItem, CmfLink, CmfLoyaltyTracker, CmfMoreTile, CmfPage, CmfPersonalPromotions, CmfSection, CmfSectionTitle, CmfTab, CmfTabs } from "./types";
 
 /** An effect's kind: its template name (`PAGE_LAYOUT`, `CAROUSEL`) or, for items, its type (`section-title`). */
 const kindOf = (effect: RawRecord): string | null => asString(effect.effect_template_name) ?? asString(effect.type);
@@ -34,8 +34,8 @@ function readTabs(content: RscPageContent): CmfTab[] {
  * - a `PAGE_LAYOUT` holds a section's effects: its `section-title` item starts the section;
  * - a `section-title` outside a layout starts a section that the effects after it join;
  * - a `LOYALTY_POINTS_TRACKER` is a section of its own, titled by its header;
- * - `CAROUSEL`, `SWIPEABLE_STACK_CONTAINER` (cards to swipe through), `LIST`, `TEXT_BLOCK`, `DIVIDER`
- *   and `PROMOBOX` are blocks.
+ * - `CAROUSEL`, `SWIPEABLE_STACK_CONTAINER` (cards to swipe through), `LIST`, `TAB_CONTAINER` (one of
+ *   the former per filter pill), `TEXT_BLOCK`, `DIVIDER` and `PROMOBOX` are blocks.
  * A section has the effects of one tab.
  * Other effects, such as the action bar and scroll markers, and items of unknown types are left out,
  * and so are sections without blocks.
@@ -108,11 +108,22 @@ function readBlock(effect: RawRecord): CmfBlock | null {
     }
     case "DIVIDER":
       return { type: "divider" };
+    case "TAB_CONTAINER":
+      return readTabsBlock(effect, id);
     case "PROMOBOX":
       return readPersonalPromotions(effect, id);
     default:
       return null;
   }
+}
+
+/** Reads a row with filter pills. Each item is the block of one pill, with the pill's text as `tab_name`. */
+function readTabsBlock(effect: RawRecord, id: string): CmfTabs | null {
+  const tabs = asRecords(effect.items).flatMap((tab) => {
+    const block = readBlock(tab);
+    return block ? [{ id: asString(tab.id) ?? "", title: asString(tab.tab_name) ?? "", block }] : [];
+  });
+  return tabs.length > 0 ? { type: "tabs", id, tabs } : null;
 }
 
 function readItems(value: unknown): CmfItem[] {

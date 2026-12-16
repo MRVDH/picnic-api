@@ -12,12 +12,12 @@ import {
   Promotions,
   SearchOptions,
   SearchResults,
-  RawSearchSuggestion,
+  SearchSuggestion,
   Subcategories,
 } from "./types";
 import { extractPromotionGroup, extractPromotions, extractRscPromotions } from "./promotions";
 import { extractFavorites, extractFavoritesInAisle } from "./favorites";
-import { extractFusionSearchResults, extractSearchResults } from "./search";
+import { extractFusionSearchResults, extractSearchResults, extractSuggestions } from "./search";
 import type { RscPage } from "../../pages/rsc-payload";
 import { extractProductDetails, extractRscProductDetails, productDetailsPageId } from "./product";
 import type { PageClient } from "../../pages/page-client";
@@ -31,6 +31,8 @@ import { findCheaperAlternatives } from "./comparison-price";
 const SEARCH_PARAMS_MODULE = "search-page-params/search-page-params-provider.tsx";
 /** The search page component that loads the results with the `fetchSearchResults` action. */
 const SEARCH_RESULTS_MODULE = "search-page-content/results/index.tsx";
+/** The search page component that loads the suggestions with the `fetchSuggestions` action. */
+const SEARCH_CONTENT_MODULE = "search-page-content/index.tsx";
 
 export class CatalogService {
   constructor(
@@ -174,11 +176,23 @@ export class CatalogService {
   }
 
   /**
-   * Returns suggestions for Picnic products matching the query.
+   * Returns suggestions for a search term the way the app does while the user types: with the
+   * `fetchSuggestions` server action of the search page (`search-page-index`). Terms the user
+   * searched for before are among them. An empty query has no suggestions.
+   *
+   * Accounts that get the search page as Fusion have no such action; for those this uses `/suggest`,
+   * the route the app called before 1.254.0.
    * @param {string} query The keywords for suggestions.
    */
-  getSuggestions(query: string): Promise<RawSearchSuggestion[]> {
-    return this.http.sendRequest<null, RawSearchSuggestion[]>("GET", `/suggest?search_term=${encodeURIComponent(query)}`);
+  async getSuggestions(query: string): Promise<SearchSuggestion[]> {
+    const loaded = await this.pages.load("search-page-index");
+    if (loaded.format === "fusion") return extractSuggestions(await this.http.sendRequest<null, unknown>("GET", `/suggest?search_term=${encodeURIComponent(query)}`));
+
+    const page = loaded.payload;
+    const actionId = await this.pages.findServerActionId(page, SEARCH_CONTENT_MODULE, "fetchSuggestions");
+    if (!actionId) throw new Error("The search page has no fetchSuggestions action");
+    const suggestions = await this.pages.runServerAction(actionId, [query], page.version);
+    return extractSuggestions(decodeRscValue(suggestions, suggestions.rows["0"]));
   }
 
   /**

@@ -1,10 +1,23 @@
-import { RawRecord, asArray, asNumber, asString, recordOf } from "../../raw";
+import { RawRecord, asArray, asNumber, asRecords, asString, recordOf } from "../../raw";
 import type { PriceRange } from "../../pages/fusion";
 import { cleanMarkdown, findNode, findNodeById, PmlNode, walkNodes } from "../../pages/pml";
 import { extractRecipeTiles, firstMinutes } from "../recipe/lists";
 import { collectFusionProductTiles } from "./tiles";
-import { SearchFilter, ProductTile, SearchProductResults, SearchRecipe, SearchResults, SearchSection, SearchSortingOption } from "./types";
+import { SearchFilter, ProductTile, SearchProductResults, SearchRecipe, SearchResults, SearchSection, SearchSortingOption, SearchSuggestion } from "./types";
 import { getComparisonPrice } from "./comparison-price";
+
+// ─── Suggestions ──────────────────────────────────────────────────────────────
+
+/** Reads the suggestions of the `fetchSuggestions` action or `/suggest`, each text once. */
+export function extractSuggestions(suggestions: unknown): SearchSuggestion[] {
+  const byText = new Map<string, SearchSuggestion>();
+  for (const item of asRecords(suggestions)) {
+    const suggestion = asString(item.suggestion);
+    if (!suggestion || byText.has(suggestion)) continue;
+    byText.set(suggestion, { type: "SEARCH_SUGGESTION", id: suggestion, suggestion, origin: item.origin === "HISTORY" ? "HISTORY" : "DEFAULT" });
+  }
+  return [...byText.values()];
+}
 
 // ─── Search results (RSC) ─────────────────────────────────────────────────────
 

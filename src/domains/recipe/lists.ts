@@ -98,14 +98,14 @@ function walkTiles(node: unknown, visit: (tile: PmlNode) => void): void {
 }
 
 /** Reads a category link from its deep link, or null for other links. */
-function categoryLink(deeplink: string, name: string, imageId: string | null): RecipeCategoryLink | null {
+export function categoryLink(deeplink: string, name: string, imageId: string | null): RecipeCategoryLink | null {
   const match = deeplink.match(CATEGORY_LINK);
   if (!match) return null;
   return { type: match[1] ? "group" : "category", id: decodeURIComponent(match[2]), name, imageId };
 }
 
 /**
- * Reads the cookbook home (`meals-page-root`). Its recipe rows tag each tile with the row
+ * Reads the cookbook home (`meals-page-root`) served as Fusion. Its recipe rows tag each tile with the row
  * ("assortment aisle") and the selected pill; the category tree has list items that link to
  * categories, under a heading ("page section").
  */

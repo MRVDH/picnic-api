@@ -50,8 +50,8 @@ describe("RecipeService", () => {
     expect(category).toEqual({ id: "c 1", title: "Blitzrezepte", recipes: [] });
   });
 
-  it("getRecipesPage requests the meal-planner root", async () => {
-    await recipe["getRecipesPage"]();
+  it("getRecipeOverview requests the cookbook home", async () => {
+    await recipe.getRecipeOverview();
 
     expect(mockFetch).toHaveBeenCalledWith(expect.stringContaining("/pages/meals-page-root"), expect.objectContaining({ method: "GET" }));
   });

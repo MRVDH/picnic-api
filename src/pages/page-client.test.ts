@@ -109,12 +109,13 @@ describe("PageClient", () => {
     expect(chunkUrls).toEqual([`${CDN}/results_a.1.script.bundle`, `${CDN}/results_b.1.script.bundle`]);
   });
 
-  it("findServerActionId caches results per chunk", async () => {
-    serve({ "results_a.1": "no action here", "results_b.1": 'runServerAction("act_fetchSearchResults_bbb")' });
+  it("findServerActionId caches results per chunk, also for other clients", async () => {
+    serve({ "results_a.1": "no action here", "results_b.1": 'runServerAction("act_fetchCached_bbb")' });
 
-    await pages.findServerActionId(page, "results/index.tsx", "fetchSearchResults");
+    await pages.findServerActionId(page, "results/index.tsx", "fetchCached");
     const requests = mockFetch.mock.calls.length;
-    expect(await pages.findServerActionId(page, "results/index.tsx", "fetchSearchResults")).toBe("act_fetchSearchResults_bbb");
+    const otherClient = new PageClient(new HttpClient({ authKey: "other-auth-key" }));
+    expect(await otherClient.findServerActionId(page, "results/index.tsx", "fetchCached")).toBe("act_fetchCached_bbb");
     expect(mockFetch.mock.calls.length).toBe(requests);
   });
 });

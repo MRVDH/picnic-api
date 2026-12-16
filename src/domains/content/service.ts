@@ -15,6 +15,8 @@ export class ContentService {
   /**
    * Returns the content shown on the search empty-state screen (no results).
    * Returned in PML (Picnic Markup Language) format.
+   * @deprecated The app doesn't use this route since 1.254.0, so Picnic can remove it. The search
+   * page shows its own empty state; there is no replacement.
    */
   getSearchEmptyState(): Promise<PML<Component>> {
     return this.http.sendRequest<null, PML<Component>>("GET", `/content/search_empty_state`, null, { includePicnicHeaders: true });
