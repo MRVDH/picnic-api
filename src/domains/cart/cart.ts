@@ -18,15 +18,20 @@ function mergeDecorators(decorators: RawRecord[], overrides: RawRecord[]): RawRe
   return result;
 }
 
+/** The name Picnic puts on a replacement in the cart instead of the product's name. */
+const REPLACEMENT_NAME_PLACEHOLDER = "irrelevant";
+
 function readReplacement(raw: RawRecord): CartReplacement | null {
   const id = asString(raw.id);
   if (!id) return null;
   const imageIds = Array.isArray(raw.image_ids) ? raw.image_ids : [];
+  const name = asString(raw.name);
+  const displayPrice = asNumber(raw.display_price);
   return {
     id,
-    name: asString(raw.name) ?? "",
+    name: name && name !== REPLACEMENT_NAME_PLACEHOLDER ? name : null,
     imageId: asString(raw.image_id) ?? asString(imageIds[0]),
-    displayPrice: asNumber(raw.display_price),
+    displayPrice: displayPrice > 0 ? displayPrice : null,
     unitQuantity: asString(raw.unit_quantity) ?? "",
     maxCount: asNumber(raw.max_count, 99),
   };
