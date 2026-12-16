@@ -16,7 +16,7 @@ import {
   Subcategories,
 } from "./types";
 import { extractPromotionGroup, extractPromotions, extractRscPromotions } from "./promotions";
-import { extractFavorites, extractFavoritesInAisle } from "./favorites";
+import { extractFavorites, extractFavoritesInAisle, extractRscFavorites } from "./favorites";
 import { extractFusionSearchResults, extractSearchResults, extractSuggestions } from "./search";
 import type { RscPage } from "../../pages/rsc-payload";
 import { extractProductDetails, extractRscProductDetails, productDetailsPageId } from "./product";
@@ -110,10 +110,12 @@ export class CatalogService {
   /**
    * Returns the products the customer buys, per aisle, as the app's "Favorieten" tab shows them
    * (`purchases-page-root`). Long aisles and the last aisles are incomplete (`complete: false`);
-   * {@link getFavoritesInAisle} returns an aisle's full list.
+   * {@link getFavoritesInAisle} returns an aisle's full list. Picnic serves the page as RSC; the Fusion
+   * reader stays for accounts that still get a Fusion page.
    */
   async getFavorites(): Promise<Favorites> {
-    return extractFavorites(await this.pages.getFusionPage("purchases-page-root"));
+    const page = await this.pages.getPage("purchases-page-root");
+    return page.format === "rsc" ? extractRscFavorites(page.content) : extractFavorites(page.page);
   }
 
   /**

@@ -291,7 +291,7 @@ export type CmfSectionTitle = {
 /** A block of a section. */
 export type CmfBlock =
   | {
-      /** A row that scrolls sideways (or cards to swipe through), or items below each other. */
+      /** A row that scrolls sideways (or cards or pages of tiles to swipe through), or items below each other. */
       type: "carousel" | "list";
       id: string;
       /** How large the app shows the items, e.g. "featured" (hero cards), "prominent", "regular" or "compact"; `null` for the default. */

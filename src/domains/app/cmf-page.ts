@@ -34,8 +34,8 @@ function readTabs(content: RscPageContent): CmfTab[] {
  * - a `PAGE_LAYOUT` holds a section's effects: its `section-title` item starts the section;
  * - a `section-title` outside a layout starts a section that the effects after it join;
  * - a `LOYALTY_POINTS_TRACKER` is a section of its own, titled by its header;
- * - `CAROUSEL`, `SWIPEABLE_STACK_CONTAINER` (cards to swipe through), `LIST`, `TAB_CONTAINER` (one of
- *   the former per filter pill), `TEXT_BLOCK`, `DIVIDER` and `PROMOBOX` are blocks.
+ * - `CAROUSEL`, `SWIPEABLE_STACK_CONTAINER` (cards to swipe through), `PAGINATED_CONTAINER` (pages of
+ *   tiles to swipe through), `LIST`, `TAB_CONTAINER` (one of the former per filter pill), `TEXT_BLOCK`, `DIVIDER` and `PROMOBOX` are blocks.
  * A section has the effects of one tab.
  * Other effects, such as the action bar and scroll markers, and items of unknown types are left out,
  * and so are sections without blocks.
@@ -96,6 +96,7 @@ function readBlock(effect: RawRecord): CmfBlock | null {
   switch (kind) {
     case "CAROUSEL":
     case "SWIPEABLE_STACK_CONTAINER":
+    case "PAGINATED_CONTAINER":
     case "LIST": {
       const items = readItems(effect.items);
       if (items.length === 0) return null;
