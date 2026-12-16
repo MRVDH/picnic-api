@@ -41,6 +41,10 @@
     "ts-node": "^10.9.2",
     "typescript": "^5.9.3"
   },
+  "overrides": {
+    "glob": "^14.0.9",
+    "minimatch": "^11.0.13"
+  },
   "engines": {
     "node": ">=18"
   }
