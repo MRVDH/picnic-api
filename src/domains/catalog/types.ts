@@ -456,9 +456,9 @@ export type FavoritesAisle = {
   /** The products the page shows for this aisle, in the app's order. */
   products: ProductTile[];
   /**
-   * Whether `products` is the full list. The page shows part of a long aisle, and loads the last
-   * aisles only when the user scrolls to them; {@link CatalogService.getFavoritesInAisle} returns
-   * the full list.
+   * Whether the page shows the aisle without a link to more products. It is `false` for a long aisle,
+   * and for one that loads when the user scrolls to it. {@link CatalogService.getFavoritesInAisle}
+   * returns the full list, which can have a few products that the page leaves out of a short aisle.
    */
   complete: boolean;
 };

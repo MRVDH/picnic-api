@@ -8,7 +8,7 @@ beforeAll(() => {
 
 describe("App - getPage", () => {
   it("should return a Fusion page", async () => {
-    const page = await client.app.getPage("purchases-page-root");
+    const page = await client.app.getPage("cookbook-page-content");
 
     expect(page.format).toBe("fusion");
     if (page.format !== "fusion") return;

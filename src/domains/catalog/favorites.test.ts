@@ -1,4 +1,5 @@
-import { extractFavorites, extractFavoritesInAisle } from "./favorites";
+import { cmfCollector, cmfContent, resolvedEffect } from "../../pages/rsc.fixtures";
+import { extractFavorites, extractFavoritesInAisle, extractRscFavorites } from "./favorites";
 import { fusionHeader, fusionTile } from "./tiles.fixtures";
 
 const tab = (aisleId: string, title: string) => ({ type: "PML", id: `aisles-segment-control-${aisleId}`, pml: { component: { type: "RICH_TEXT", markdown: title } } });
@@ -38,6 +39,31 @@ describe("extractFavorites", () => {
       ["FRUIT", "Fruit", ["s1", "s2"], true],
       ["DAIRY", "Zuivel & eieren", ["s3"], false],
       ["PET", "Dier", [], false],
+    ]);
+  });
+});
+
+describe("extractRscFavorites", () => {
+  const tile = (id: string) => ({ id, name: `Product ${id}`, displayPrice: 100 });
+  const favorites = (...items: unknown[]) => ({ id: "for-you-carousel", tab_name: "Favorieten", effect_template_name: "PAGINATED_CONTAINER", items });
+  const promotions = { id: "acties-carousel", tab_name: "Acties", effect_template_name: "LAZY_PAGE_LAYOUT", source: {} };
+  const aisle = (id: string, title: string, block: unknown) => ({ id: `${id}-aisle`, effect_template_name: "PAGE_LAYOUT", items: [{ id: `${id}-title`, type: "section-title", title }, block] });
+  const tabs = (...items: unknown[]) => ({ id: "tabs", effect_template_name: "TAB_CONTAINER", items });
+
+  it("reads the products of each aisle's favorites tab, with the aisle ids in upper case", () => {
+    const content = cmfContent("purchases-page-root", [
+      cmfCollector(resolvedEffect(1, aisle("meat_fish_vega", "Vlees, vis & vega", tabs(favorites(tile("s3"), { id: "more_tile", type: "more" }), promotions)))),
+      cmfCollector(
+        resolvedEffect(0, aisle("fruit", "Fruit", tabs(favorites(tile("s1"), tile("s2")), promotions))),
+        resolvedEffect(2, aisle("pet", "Dier", favorites(tile("s4")))),
+        resolvedEffect(3, { id: "banner", effect_template_name: "PAGE_LAYOUT", items: [{ id: "row", effect_template_name: "CAROUSEL", items: [tile("s5")] }] }),
+      ),
+    ]);
+
+    expect(extractRscFavorites(content).aisles.map((a) => [a.id, a.title, a.products.map((p) => p.id), a.complete])).toEqual([
+      ["FRUIT", "Fruit", ["s1", "s2"], true],
+      ["MEAT_FISH_VEGA", "Vlees, vis & vega", ["s3"], false],
+      ["PET", "Dier", ["s4"], true],
     ]);
   });
 });
