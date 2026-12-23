@@ -255,6 +255,45 @@ export type RecipeOptions = {
   resolveIngredientNames?: boolean;
 };
 
+/** A product an ingredient of a recipe can hold, as the app's ingredient editor shows it. */
+export type RecipeIngredientOption = {
+  sellingUnitId: string;
+  name: string;
+  brand: string | null;
+  imageId: string | null;
+  /** Price in cents, or null when the product isn't available. */
+  price: number | null;
+  /** The regular price in cents when the product is discounted, or null. */
+  originalPrice: number | null;
+  /** Price tiers, or null when the price doesn't depend on the quantity. */
+  priceRanges: PriceRange[] | null;
+  promotionLabel: string | null;
+  /** The package size, e.g. "400 gram", or null. */
+  unitQuantity: string | null;
+  /** Labels after the package size, e.g. "Vegan". */
+  tags: string[];
+  isAvailable: boolean;
+  /** Why the product can't be ordered, as the app shows it, or null. */
+  unavailableReason: string | null;
+};
+
+/** Products in the ingredient editor: the ingredient's own (`OWN`) or suggestions (`SUGGESTED`). */
+export type RecipeIngredientOptionGroup = {
+  type: "OWN" | "SUGGESTED";
+  title: string;
+  options: RecipeIngredientOption[];
+};
+
+/** The app's ingredient editor: the products an ingredient can be swapped for and the saved selection. */
+export type RecipeIngredientEditor = {
+  ingredientId: string;
+  /** The amount the original recipe needs, e.g. "200 g volgens origineel recept", or null. */
+  neededText: string | null;
+  groups: RecipeIngredientOptionGroup[];
+  /** The saved selection: selling unit id → quantity. */
+  selected: Record<string, number>;
+};
+
 // ─── User Defined Recipe (custom recipe) types ───────────────────────────────
 //
 // Custom recipes are called "user defined recipes" (UDR) / "user defined

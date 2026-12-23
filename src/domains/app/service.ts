@@ -31,16 +31,16 @@ export class AppService {
    * `search-page-results?search_term=<term>`, `search-page-index`, `meals-page-root`,
    * `meals-category-page`, `meals-category-group-page`, `purchases-page-root`,
    * `purchased-deep-dive-page`, `basket-recommendations-root`,
-   * `unavailability-replacements-page-root`, `product-details-page-root?id=<selling_unit_id>`
-   * and most theme pages.
+   * `unavailability-replacements-page-root`, `product-details-page-root?id=<selling_unit_id>`,
+   * `selling-group-details-page?selling_group_id=<id>`, `selling-group-component-edit-page`,
+   * `saved-deep-dive-page` and most theme pages.
    *
    * Of these, `home_page_root`, `promo-page-root`, `meals-page-root`, `purchases-page-root`, the theme pages
    * and pages such as `nl-stats-2026` are CMF pages: their content is data that one client component renders, not a
    * tree of components. `getHomePage` and `catalog.getProductPage` read them into a {@link CmfPage}.
    *
    * Pages known to be Fusion: `cookbook-page-content`,
-   * `slot-selector-root`, `parcels-overview-page-root`, `aisle-deep-dive?aisle_id=<id>`,
-   * `selling-group-details-page?selling_group_id=<id>` and
+   * `slot-selector-root`, `parcels-overview-page-root`, `aisle-deep-dive?aisle_id=<id>` and
    * `parcel-tracking-page-root?parcel_id=<id>`.
    * @param {string} pageId The page id, optionally with query params, e.g. `cookbook-page-content`.
    */
