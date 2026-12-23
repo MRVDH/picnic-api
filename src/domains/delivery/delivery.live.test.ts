@@ -19,16 +19,33 @@ describe("Delivery - getDelivery", () => {
   });
 });
 
+/** The tracking of a delivery, or null when Picnic has no route for it. */
+async function findTracking(deliveryId: string): Promise<PicnicClient.Types.delivery.DeliveryTracking | null> {
+  try {
+    return await client.delivery.getDeliveryTracking(deliveryId);
+  } catch (error) {
+    if (error instanceof PicnicClient.PicnicApiError && error.status === 404) return null;
+    throw error;
+  }
+}
+
 describe("Delivery - getDeliveryTracking", () => {
   it("reads the position and the route, and reuses a known route of the same version", async () => {
-    const [latest] = await client.delivery.getDeliverySummaries(["COMPLETED"]);
+    const [latest] = await client.delivery.getDeliverySummaries(["CURRENT", "COMPLETED"]);
     if (!latest) return;
 
-    const tracking = await client.delivery.getDeliveryTracking(latest.id);
-    expect(tracking.routeVersion).toBe(tracking.route.version);
+    // Picnic only has a route around the time of the delivery, so most of the time there is none to read.
+    const tracking = await findTracking(latest.id);
+    if (tracking) {
+      expect(tracking.routeVersion).toBe(tracking.route.version);
+      expect(tracking.route.points.length).toBeGreaterThan(0);
+    }
 
-    const again = await client.delivery.getDeliveryTracking(latest.id, tracking.route);
-    expect(again.route).toBe(tracking.route);
+    const { routeVersion } = tracking ?? (await client.delivery.getDeliveryPosition(latest.id));
+    const knownRoute = tracking?.route ?? { version: routeVersion, points: [], driverName: null, driverPhotoUrl: null, vehicleName: null, vehicleImageDataUrl: null, destination: null };
+    const again = await client.delivery.getDeliveryTracking(latest.id, knownRoute);
+    expect(again.routeVersion).toBe(routeVersion);
+    expect(again.route).toBe(knownRoute);
   });
 });
 

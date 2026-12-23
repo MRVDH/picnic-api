@@ -57,12 +57,22 @@ describe("Catalog - getProduct", () => {
     });
   });
 
-  it("extracts price tiers, a size badge and a computed unit price", async () => {
+  it("extracts a size badge and a computed unit price", async () => {
     const details = await client.catalog.getProduct("s1004201");
 
     expect(details).toMatchObject({ name: "Halfvolle melk", unitQuantity: "1.5 liter", quantityBadges: [{ text: "XL" }] });
     expect(details.unitPrice).toMatch(/^€\d+\.\d{2}\/l$/);
-    expect(details.priceRanges?.length).toBeGreaterThan(1);
+  });
+
+  it("extracts the price tiers the search results show for the same product", async () => {
+    // Products gain and lose their tiers over time, so take one that has them now from the search results.
+    const { products } = await client.catalog.getSearchResults("yoghurt");
+    const tile = products?.sections.flatMap((section) => section.products).find((product) => (product.priceRanges?.length ?? 0) > 1);
+    if (!tile) throw new Error("No product with price tiers in the search results");
+
+    const details = await client.catalog.getProduct(tile.id);
+
+    expect(details.priceRanges).toEqual(tile.priceRanges);
     expect(details.displayPrice).toBe(details.priceRanges?.[0].price);
   });
 
