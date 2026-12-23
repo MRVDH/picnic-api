@@ -11,8 +11,8 @@ const AISLE_ID_PREFIX = "aisle-";
 /** The button below a long aisle that opens the full list (`aisle-deep-dive`). */
 const MORE_BUTTON_ID_PREFIX = "core-vertical-tiles-more-button-pml";
 
-/** The layout of an aisle on the RSC page: `<aisle>-aisle`, e.g. `dairy-aisle`. */
-const RSC_AISLE_LAYOUT = /^(.+)-aisle$/;
+/** The layout of an aisle on the RSC page: `<aisle>-aisle`, e.g. `dairy-aisle`, in some A/B tests with a suffix (`dairy-aisle-test20261221-nodiversity`). */
+const RSC_AISLE_LAYOUT = /^(.+?)-aisle(?:-.+)?$/;
 /** The block with the products the customer buys in an aisle; other tabs of the aisle, such as "Acties", load later. */
 const RSC_FAVORITES_BLOCK_ID = "for-you-carousel";
 
