@@ -141,6 +141,17 @@ describe("extractRscRecipeDetails", () => {
   });
 });
 
+describe("ingredient types", () => {
+  it("falls back to the section when an ingredient has no type, as for an unavailable one", () => {
+    const model = recipeModel();
+    model.content.ingredients.items[3].row!.interaction = { context: { sellableId: "s3" }, slots: {} };
+
+    const { ingredients } = extractRscRecipeDetails("r1", page("index", { viewModel: model }), "NL");
+
+    expect(ingredients[ingredients.length - 1]).toMatchObject({ ingredientId: "c3", type: "CUPBOARD" });
+  });
+});
+
 describe("extractRscIngredientEditor", () => {
   it("reads the ingredient's own products and the suggestions", () => {
     const viewModel = {
@@ -165,6 +176,14 @@ describe("extractRscIngredientEditor", () => {
     ]);
     expect(editor.groups[0].options[0]).toMatchObject({ name: "Bio rijst", brand: "Picnic", price: 89, originalPrice: 99, unitQuantity: "400 gram", tags: ["Vegan"], isAvailable: true });
     expect(editor.groups[1].options[0]).toMatchObject({ price: null, brand: null, isAvailable: false, unavailableReason: "Niet leverbaar" });
+  });
+
+  it("keeps the ingredient's own products in an OWN group when one is also popular", () => {
+    const viewModel = { candidateIds: ["s1"], popularIds: ["s1", "s2"], sections: [{ title: "Rijst", rows: [row("s1", "Rijst")] }, { rows: [row("s2", "Orzo")] }] };
+
+    const { groups } = extractRscIngredientEditor("c1", page("editor", { viewModel }), "NL");
+
+    expect(groups.map((g) => g.type)).toEqual(["OWN", "SUGGESTED"]);
   });
 
   it("throws when the page has no editor", () => {

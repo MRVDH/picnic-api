@@ -19,17 +19,16 @@ const readQuantities = (value: unknown): Record<string, number> => Object.fromEn
 
 /**
  * Reads the ingredient editor (`selling-group-component-edit-page`) served as RSC: one `editor`
- * component whose `viewModel` prop holds the sections with products. `candidateIds` are the
- * ingredient's own products, `popularIds` the suggestions.
+ * component whose `viewModel` prop holds the sections with products. The first
+ * section holds the ingredient's own products, the next one suggestions.
  */
 export function extractRscIngredientEditor(ingredientId: string, content: RscPageContent, countryCode: CountryCode): RecipeIngredientEditor {
   const viewModel = asRecord(findRscNode(content.nodes, "editor")?.props.viewModel);
   if (!viewModel) throw new Error(`Picnic has no editor for ingredient ${ingredientId}: it isn't in the recipe or can't be edited`);
   const copy = COPY[countryCode] ?? COPY.NL;
   const isUserRecipe = recordOf(viewModel.editParams).isUdr === true;
-  const popularIds = new Set(Array.isArray(viewModel.popularIds) ? viewModel.popularIds : []);
 
-  const groups = asRecords(viewModel.sections).flatMap((section): RecipeIngredientOptionGroup[] => {
+  const groups = asRecords(viewModel.sections).flatMap((section, index): RecipeIngredientOptionGroup[] => {
     const options = asRecords(section.rows).map((row): RecipeIngredientOption => {
       const isAvailable = row.available !== false;
       const { name, ...product } = readRowProduct(row, isAvailable);
@@ -40,7 +39,7 @@ export function extractRscIngredientEditor(ingredientId: string, content: RscPag
     if (options.length === 0) return [];
     return [
       {
-        type: options.some((option) => popularIds.has(option.sellingUnitId)) ? "SUGGESTED" : "OWN",
+        type: index === 0 ? "OWN" : "SUGGESTED",
         title: asString(section.title) ?? (isUserRecipe ? copy.alternatives : copy.popular),
         options,
       },

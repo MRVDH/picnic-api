@@ -82,6 +82,9 @@ const COPY: Record<CountryCode, RecipeCopy> = {
   },
 };
 
+/** The ingredient types of the page's sections; the ingredients before the first section title are `CORE`. */
+const SECTION_TYPES: Record<string, string> = { stockable: "CORE_STOCKABLE", cupboard: "CUPBOARD", variation: "VARIATION" };
+
 /** Nutrients the app shows below another one ("waarvan suikers"). */
 const SUB_NUTRIENTS = ["ENERGY_CALORIES", "FAT_SATURATED", "CARBS_SUGAR"];
 
@@ -121,6 +124,15 @@ function findInActions<T>(interaction: unknown, read: (payload: RawRecord) => T 
     }
   }
   return null;
+}
+
+/** The ingredient rows, each with the type of the section it is in. */
+function readIngredientItems(items: RawRecord[]): { item: RawRecord; sectionType: string }[] {
+  let sectionType = "CORE";
+  return items.flatMap((item) => {
+    if (item.type === "section-title") sectionType = SECTION_TYPES[String(item.section)] ?? "CORE";
+    return item.type === "ingredient" ? [{ item, sectionType }] : [];
+  });
 }
 
 /** The ingredients the app adds to the cart, by component id: their type, swap type and products with quantities. */
@@ -199,42 +211,40 @@ export function extractRscRecipeDetails(recipeId: string, content: RscPageConten
   const allergens = readAllergens(items);
   const checkedIds = new Set(asArray(recordOf(viewModel.selection).initialIncludedComponentIds));
 
-  const ingredients = items
-    .filter((item) => item.type === "ingredient")
-    .flatMap((item): RecipeIngredient[] => {
-      const ingredientId = String(item.componentId);
-      const row = recordOf(item.row);
-      const isAvailable = item.available !== false;
-      const component = cartComponents.get(ingredientId);
-      const { name, imageId, ...product } = readRowProduct(row, isAvailable);
-      const rowUnitId = asString(recordOf(recordOf(row.interaction).context).sellableId) ?? "";
-      const type = asString(component?.component_type) ?? findInActions(row.interaction, (payload) => asString(recordOf(recordOf(payload.context).SELLING_GROUP).selling_group_component_type));
-      // An ingredient can hold more products; the row shows one of them.
-      const selected = Object.entries(recordOf(component?.selected_sellables));
-      const units = selected.length > 0 ? selected : [[rowUnitId, asNumber(recordOf(row.stepper).count) ?? 1] as const];
-      return units.map(([sellingUnitId, quantity]) => {
-        const isShown = sellingUnitId === rowUnitId;
-        return {
-          ingredientId,
-          name,
-          sellingUnitId,
-          quantity: Number(quantity),
-          status: isAvailable ? "ACTIVE" : "UNAVAILABLE",
-          swapType: asString(component?.component_swap_type) as RecipeIngredientSwapType | null,
-          checked: checkedIds.has(ingredientId),
-          type: type ?? "CORE",
-          isAvailable,
-          ...product,
-          price: isShown ? product.price : null,
-          originalPrice: isShown ? product.originalPrice : null,
-          imageId: isShown ? imageId : null,
-          unitQuantity: isShown ? asString(item.packageAmount) : null,
-          neededText: readNeededText(item, copy),
-          priceRanges: null,
-          allergens: allergens.get(ingredientId) ?? { contains: [], mayContain: [] },
-        };
-      });
+  const ingredients = readIngredientItems(items).flatMap(({ item, sectionType }): RecipeIngredient[] => {
+    const ingredientId = String(item.componentId);
+    const row = recordOf(item.row);
+    const isAvailable = item.available !== false;
+    const component = cartComponents.get(ingredientId);
+    const { name, imageId, ...product } = readRowProduct(row, isAvailable);
+    const rowUnitId = asString(recordOf(recordOf(row.interaction).context).sellableId) ?? "";
+    const type = asString(component?.component_type) ?? findInActions(row.interaction, (payload) => asString(recordOf(recordOf(payload.context).SELLING_GROUP).selling_group_component_type));
+    // An ingredient can hold more products; the row shows one of them.
+    const selected = Object.entries(recordOf(component?.selected_sellables));
+    const units = selected.length > 0 ? selected : [[rowUnitId, asNumber(recordOf(row.stepper).count) ?? 1] as const];
+    return units.map(([sellingUnitId, quantity]) => {
+      const isShown = sellingUnitId === rowUnitId;
+      return {
+        ingredientId,
+        name,
+        sellingUnitId,
+        quantity: Number(quantity),
+        status: isAvailable ? "ACTIVE" : "UNAVAILABLE",
+        swapType: asString(component?.component_swap_type) as RecipeIngredientSwapType | null,
+        checked: checkedIds.has(ingredientId),
+        type: type ?? sectionType,
+        isAvailable,
+        ...product,
+        price: isShown ? product.price : null,
+        originalPrice: isShown ? product.originalPrice : null,
+        imageId: isShown ? imageId : null,
+        unitQuantity: isShown ? asString(item.packageAmount) : null,
+        neededText: readNeededText(item, copy),
+        priceRanges: null,
+        allergens: allergens.get(ingredientId) ?? { contains: [], mayContain: [] },
+      };
     });
+  });
 
   const timeAndPrice = recordOf(sections.timeAndPrice);
   const total = readDuration(timeAndPrice.duration, copy);
