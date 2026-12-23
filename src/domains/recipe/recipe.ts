@@ -237,7 +237,7 @@ function parseJson<T>(text: string | undefined): T | null {
 }
 
 /** The allergens of the given ingredients, each listed once, in ingredient order. */
-function combineAllergens(allergens: RecipeAllergens[]): RecipeAllergens {
+export function combineAllergens(allergens: RecipeAllergens[]): RecipeAllergens {
   return {
     contains: [...new Set(allergens.flatMap((a) => a.contains))],
     mayContain: [...new Set(allergens.flatMap((a) => a.mayContain))],

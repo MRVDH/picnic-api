@@ -2,6 +2,7 @@ import { RecipeService } from "./service";
 import HttpClient from "../../http-client";
 import { PageClient } from "../../pages/page-client";
 import type { CatalogService } from "../catalog/service";
+import { rscNode } from "../../pages/rsc.fixtures";
 import { ProductNotFoundError } from "../../errors/product-not-found-error";
 
 const mockFetch = jest.fn();
@@ -54,6 +55,17 @@ describe("RecipeService", () => {
     await recipe.getRecipeOverview();
 
     expect(mockFetch).toHaveBeenCalledWith(expect.stringContaining("/pages/meals-page-root"), expect.objectContaining({ method: "GET" }));
+  });
+
+  it("getRecipe and getRecipeIngredientEditor read RSC pages", async () => {
+    const rscPage = (component: string, viewModel: unknown) => ({ format: "rsc" as const, pageId: "page", content: { pageId: "page", tokens: {}, nodes: [rscNode(component, { viewModel })] } });
+    const getPage = jest.spyOn(PageClient.prototype, "getPage");
+    getPage.mockResolvedValueOnce(rscPage("index", { header: { name: "Pasta", portions: 2 } })).mockResolvedValueOnce(rscPage("editor", { requiredAmount: "200 g", originalQuantities: { s1: 1 } }));
+
+    expect(await recipe.getRecipe("r 1", { portions: 2 })).toMatchObject({ id: "r 1", name: "Pasta", portions: 2 });
+    expect(await recipe.getRecipeIngredientEditor("r 1", "c1", 2)).toMatchObject({ neededText: "200 g volgens origineel recept", selected: { s1: 1 } });
+    expect(getPage.mock.calls).toEqual([["selling-group-details-page?selling_group_id=r%201&portions=2"], ["selling-group-component-edit-page?ingredient_id=c1&selling_group_id=r%201&portions=2"]]);
+    getPage.mockRestore();
   });
 
   describe("structured recipe reads", () => {

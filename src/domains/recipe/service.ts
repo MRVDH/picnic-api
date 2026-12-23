@@ -9,6 +9,7 @@ import type {
   RecipeOptions,
   AddRecipeToCartOptions,
   RecipePortionsInCart,
+  RecipeIngredientEditor,
   RecipeIngredientSelection,
   RecipeIngredientCartSelection,
   NewIngredientOptions,
@@ -42,12 +43,15 @@ import type {
 } from "./types";
 import { FusionPage, FusionPageLayout } from "../../pages/fusion";
 import type { PageClient } from "../../pages/page-client";
+import type { Page } from "../../pages/types";
 import type { CatalogService } from "../catalog/service";
 import { isProductNotFoundError } from "../../errors/product-not-found-error";
 import { extractRecipes, extractRecipeDetails, extractSuggestedImages } from "./recipe";
 import { findSuspensePageId } from "../../pages/pml";
 import { extractFusionRecipeCategory, extractFusionRecipeCategoryGroup, extractRecipeCategory, extractRecipeCategoryGroup, extractRecipeOverview, extractRecipeTiles } from "./lists";
 import { extractRscRecipeOverview } from "./overview";
+import { extractRscRecipeDetails } from "./rsc-recipe";
+import { extractFusionIngredientEditor, extractRscIngredientEditor } from "./ingredient-editor";
 
 export class RecipeService {
   constructor(
@@ -67,17 +71,22 @@ export class RecipeService {
   }
 
   /**
-   * Fetches the detail page of a recipe (Fusion). Recipes are "selling groups", so the page is
+   * Fetches the detail page of a recipe, which Picnic serves as RSC or as Fusion. Recipes are "selling groups", so the page is
    * `selling-group-details-page` with the recipe id as `selling_group_id`.
    * @param {string} recipeId The recipe id (24 hex characters for catalog recipes, 32 for the user's own).
    * @param {number} [portions] Render this many portions; omit to use the app's selection.
    */
-  private getRecipeDetailsPage(recipeId: string, portions?: number): Promise<FusionPage> {
+  private getRecipeDetailsPage(recipeId: string, portions?: number): Promise<Page> {
     if (portions !== undefined && (!Number.isSafeInteger(portions) || portions <= 0)) {
       throw new RangeError("Recipe portions must be a positive integer");
     }
     const query = portions === undefined ? "" : `&portions=${portions}`;
-    return this.pages.getFusionPage(`selling-group-details-page?selling_group_id=${encodeURIComponent(recipeId)}${query}`);
+    return this.pages.getPage(`selling-group-details-page?selling_group_id=${encodeURIComponent(recipeId)}${query}`);
+  }
+
+  private async readRecipe(recipeId: string, portions?: number): Promise<Recipe> {
+    const page = await this.getRecipeDetailsPage(recipeId, portions);
+    return page.format === "rsc" ? extractRscRecipeDetails(recipeId, page.content, this.http.countryCode) : extractRecipeDetails(recipeId, page.page);
   }
 
   /**
@@ -140,17 +149,18 @@ export class RecipeService {
    * remain null. These extra requests can fail the call. Quantities are selling-unit counts, not weights or volumes. The
    * image id includes its namespace.
    *
-   * Parses dynamic Fusion/PML and may need updates when Picnic changes its pages.
+   * Reads the page as RSC or as Fusion, whichever Picnic serves; the RSC page has no `imageType`
+   * and no `priceRanges`. May need updates when Picnic changes its pages.
    * The backend can briefly fail after mutations; deleted recipes fail persistently.
-   * Some recipes reject particular portion counts with a page-rendering error.
+   * Some recipes are only offered for particular portion counts (e.g. steps of 4) and fail for others.
    * @param {string} recipeId The selling group id of either kind of recipe.
    * @param {RecipeOptions} [options] The portions, and whether to look up missing ingredient names.
    */
   async getRecipe(recipeId: string, options: RecipeOptions = {}): Promise<Recipe> {
     const { portions } = options;
-    let details = extractRecipeDetails(recipeId, await this.getRecipeDetailsPage(recipeId, portions));
+    let details = await this.readRecipe(recipeId, portions);
     if (portions !== undefined && details.portions !== portions) {
-      details = extractRecipeDetails(recipeId, await this.getRecipeDetailsPage(recipeId, portions));
+      details = await this.readRecipe(recipeId, portions);
       if (details.portions !== portions) {
         throw new Error(`Recipe ${recipeId} rendered ${details.portions} portions instead of ${portions}`);
       }
@@ -272,6 +282,20 @@ export class RecipeService {
       },
       { includePicnicHeaders: true },
     );
+  }
+
+  /**
+   * Returns the app's ingredient editor (`selling-group-component-edit-page`): the products an
+   * ingredient of a recipe can be swapped for, in groups, and the saved selection. Save a new
+   * selection with {@link updateRecipeIngredient}; for its `swapType`, a product of an `OWN` group is
+   * `WITHIN_SELLING_GROUP_COMPONENT` and one of a `SUGGESTED` group `POPULAR_SELECTION`.
+   * @param {string} recipeId The recipe id.
+   * @param {string} ingredientId The ingredient (selling group component) id.
+   * @param {number} portions The portions the recipe is shown for.
+   */
+  async getRecipeIngredientEditor(recipeId: string, ingredientId: string, portions: number): Promise<RecipeIngredientEditor> {
+    const page = await this.pages.getPage(`selling-group-component-edit-page?ingredient_id=${encodeURIComponent(ingredientId)}&selling_group_id=${encodeURIComponent(recipeId)}&portions=${portions}`);
+    return page.format === "rsc" ? extractRscIngredientEditor(ingredientId, page.content, this.http.countryCode) : extractFusionIngredientEditor(ingredientId, page.page);
   }
 
   /**
