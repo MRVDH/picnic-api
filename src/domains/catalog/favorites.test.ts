@@ -68,6 +68,23 @@ describe("extractRscFavorites", () => {
   });
 });
 
+describe("extractRscFavorites in an A/B test", () => {
+  it("reads aisles whose layout id has a suffix", () => {
+    const layout = {
+      id: "meat_fish_vega-aisle-test20261221-nodiversity",
+      effect_template_name: "PAGE_LAYOUT",
+      items: [
+        { id: "title", type: "section-title", title: "Vlees, vis & vega" },
+        { id: "for-you-carousel", effect_template_name: "PAGINATED_CONTAINER", items: [{ id: "s1", name: "Product s1", displayPrice: 100 }] },
+      ],
+    };
+
+    const { aisles } = extractRscFavorites(cmfContent("purchases-page-root", [cmfCollector(resolvedEffect(0, layout))]));
+
+    expect(aisles.map((a) => [a.id, a.products.map((p) => p.id)])).toEqual([["MEAT_FISH_VEGA", ["s1"]]]);
+  });
+});
+
 describe("extractFavoritesInAisle", () => {
   it("returns the product tiles of the aisle page", () => {
     const aisle = { body: { type: "BLOCK", id: "aisle-deep-dive", children: [fusionTile({ id: "s3", name: "Melk" }), fusionTile({ id: "s4", name: "Kwark" })] } };
