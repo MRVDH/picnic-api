@@ -39,7 +39,7 @@ export default class HttpClient {
     this.authKey = options?.authKey || null;
     this.url = options?.url || `https://storefront-prod.${this.countryCode.toLowerCase()}.picnicinternational.com/api/${this.apiVersion}`;
     this.deviceId = options?.deviceId || "3C417201548B2E3B";
-    this.agent = options?.agent || "30100;1.254.0-15635;";
+    this.agent = options?.agent || "30100;1.255.0-15640;";
     this.timeout = options?.timeout ?? 30_000;
   }
 
