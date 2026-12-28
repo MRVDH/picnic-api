@@ -47,6 +47,7 @@ describe("CatalogService.getSearchResults", () => {
 });
 
 describe("CatalogService.getSuggestions", () => {
+  const uuid = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/;
   const suggestion = (text: string, origin: string) => ({ suggestion: text, origin, rank: 1, searchQuery: "melk" });
 
   it("runs the fetchSuggestions action of the search page and returns each text once", async () => {
@@ -59,7 +60,7 @@ describe("CatalogService.getSuggestions", () => {
       { type: "SEARCH_SUGGESTION", id: "melk", suggestion: "melk", origin: "HISTORY" },
       { type: "SEARCH_SUGGESTION", id: "volle melk", suggestion: "volle melk", origin: "DEFAULT" },
     ]);
-    expect(rsc.runServerAction).toHaveBeenCalledWith("act_fetchSuggestions_1", ["melk"], "v1");
+    expect(rsc.runServerAction).toHaveBeenCalledWith("act_fetchSuggestions_1", ["melk", { searchId: expect.stringMatching(uuid), searchSessionId: expect.stringMatching(uuid) }], "v1");
   });
 
   it("uses /suggest when the search page is a Fusion page", async () => {
