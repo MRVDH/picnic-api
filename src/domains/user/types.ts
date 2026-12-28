@@ -142,3 +142,65 @@ export type ProfileMenuEntry = {
   /** The app deeplink the entry opens, or `null`. */
   deeplink: string | null;
 };
+
+/** An avatar the user can choose. */
+export type RawAvatarOption = {
+  image_id: string;
+  image_url: string;
+  name: string;
+};
+
+/** The body of `PUT /profile-menu/avatar`. */
+export type SetAvatarInput = {
+  type: "STANDARD_SELECTED";
+  image_id: string;
+};
+
+/** A weekly reminder to order. */
+export type Reminder = {
+  day_of_week: "MONDAY" | "TUESDAY" | "WEDNESDAY" | "THURSDAY" | "FRIDAY" | "SATURDAY" | "SUNDAY";
+  /** The hour and the minutes, e.g. `[20, 30]`. */
+  time_of_day: [number, number];
+};
+
+export type RawReminders = {
+  reminders: Reminder[];
+};
+
+/** What helps the driver find an address. */
+export type AddressSpecification = {
+  building_type: "HOUSE" | "APARTMENT" | (string & {});
+  /** The name of the building. */
+  building_identifier?: string | null;
+  floor?: number | null;
+  apartment_number?: string | null;
+  front_door_guidance?: string | null;
+  /** The name on the intercom. */
+  intercom?: string | null;
+  additional_details?: string | null;
+  /** For a house the type is "HOUSE"; for an apartment it says which door the code opens. */
+  access_codes?: { type: "HOUSE" | "GATE" | "FIRST_DOOR" | "SECOND_DOOR" | "ELEVATOR" | (string & {}); code: string }[] | null;
+  elevator?: boolean | null;
+};
+
+export type RawAddressSpecification = {
+  user_id: string;
+  address_id: string;
+  delivery_instruction: string | null;
+  updated_at: number;
+  address_specification: AddressSpecification;
+};
+
+/** The body of `POST /address-specifications`. */
+export type AddressSpecificationInput = {
+  address_id: string;
+  delivery_instruction?: string | null;
+  address_specification: AddressSpecification;
+};
+
+/** The body of `POST /user-gift-campaigns/selection`. */
+export type SelectGiftInput = {
+  user_campaign_id: string;
+  selected_article_id?: string;
+  status: "ACCEPTED" | "REJECTED";
+};

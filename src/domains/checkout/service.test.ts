@@ -1,3 +1,4 @@
+import { recordingClient } from "../request.fixtures";
 import { CheckoutService } from "./service";
 import HttpClient from "../../http-client";
 
@@ -99,5 +100,17 @@ describe("CheckoutService", () => {
       name: "CheckoutIssueError",
       resolveKey: "age_verified",
     });
+  });
+});
+
+describe("CheckoutService - continuing a checkout", () => {
+  it("fetches the current checkout and completes a payment", async () => {
+    const { http, sent } = recordingClient({});
+    const service = new CheckoutService(http);
+    await service.getCurrentCheckout("order-1");
+    await service.completePayment({ orderId: "order-1", paymentId: "pay-1", queryString: "status=ok" });
+
+    expect(sent[0]).toMatchObject({ method: "POST", path: "/cart/checkout/current", body: { transaction_id: "order-1" } });
+    expect(sent[1]).toMatchObject({ method: "POST", path: "/cart/checkout/complete-payment", body: { order_id: "order-1", payment_id: "pay-1", query_string: "status=ok" } });
   });
 });

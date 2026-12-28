@@ -1,5 +1,16 @@
 import type HttpClient from "../../http-client";
-import { RawConsentRequest, RawConsentSetting, ConsentTopic, ConsentTopicsStrategy, SetConsentSettingsInput, RawSetConsentSettingsResult, SetGeneralConsentsInput } from "./types";
+import {
+  ConsentDeclaration,
+  FindConsentsInput,
+  RawConsentRequest,
+  RawConsentSetting,
+  ConsentTopic,
+  ConsentTopicsStrategy,
+  SetConsentSettingsInput,
+  RawSetConsentSettingsResult,
+  SetConsentsWithTokenInput,
+  SetGeneralConsentsInput,
+} from "./types";
 
 export class ConsentService {
   constructor(private http: HttpClient) {}
@@ -51,5 +62,36 @@ export class ConsentService {
    */
   setGeneralConsents(declarations: SetGeneralConsentsInput): Promise<void> {
     return this.http.sendRequest<SetGeneralConsentsInput, void>("PUT", `/consents/general`, declarations);
+  }
+
+  /**
+   * Returns consent requests without a login, for a user who opened an opt-in link from an email.
+   * @param {string} optInToken The token in the link.
+   * @param {ConsentTopic[]} consentTopics List of consent topic keys to filter by.
+   * @param {ConsentTopicsStrategy} strategy Strategy to apply when fetching consents ("WIDE" or "NARROW").
+   */
+  findConsentsWithToken(optInToken: string, consentTopics: ConsentTopic[], strategy: ConsentTopicsStrategy): Promise<RawConsentRequest[]> {
+    const publicUrl = this.http.url.replace("/api/", "/public-api/");
+    return this.http.sendRequest<FindConsentsInput, RawConsentRequest[]>(
+      "POST",
+      `${publicUrl}/consents/find`,
+      { consent_topics: consentTopics, strategy, opt_in_token: optInToken },
+      { authenticated: false, headers: { "picnic-country": this.http.countryCode } },
+    );
+  }
+
+  /**
+   * Answers the consent requests of {@link findConsentsWithToken} without a login.
+   * @param {string} optInToken The token in the link.
+   * @param {ConsentDeclaration[]} declarations The consent declarations to apply.
+   */
+  setConsentsWithToken(optInToken: string, declarations: ConsentDeclaration[]): Promise<RawSetConsentSettingsResult> {
+    const publicUrl = this.http.url.replace("/api/", "/public-api/");
+    return this.http.sendRequest<SetConsentsWithTokenInput, RawSetConsentSettingsResult>(
+      "POST",
+      `${publicUrl}/consents`,
+      { consent_declarations: declarations, opt_in_token: optInToken },
+      { authenticated: false, headers: { "picnic-country": this.http.countryCode } },
+    );
   }
 }

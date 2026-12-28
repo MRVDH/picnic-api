@@ -1,7 +1,22 @@
 import type HttpClient from "../../http-client";
 import type { PageClient } from "../../pages/page-client";
 import { extractProfile } from "./profile";
-import { RawUser, RawUserInfo, Profile, RawProfileMenu, UpdateCheckInput, RawUpdateCheckResult } from "./types";
+import {
+  AddressSpecificationInput,
+  Avatar,
+  RawAddressSpecification,
+  RawAvatarOption,
+  RawReminders,
+  Reminder,
+  SelectGiftInput,
+  SetAvatarInput,
+  RawUser,
+  RawUserInfo,
+  Profile,
+  RawProfileMenu,
+  UpdateCheckInput,
+  RawUpdateCheckResult,
+} from "./types";
 
 export class UserService {
   constructor(
@@ -76,5 +91,111 @@ export class UserService {
       build_number: buildNumber,
     };
     return this.http.sendRequest<UpdateCheckInput, RawUpdateCheckResult>("POST", `/update_check`, body, { includePicnicHeaders: true });
+  }
+
+  /**
+   * Returns the user's avatar.
+   */
+  getAvatar(): Promise<Avatar> {
+    return this.http.sendRequest<null, Avatar>("GET", `/profile-menu/avatar`, null, { includePicnicHeaders: true });
+  }
+
+  /**
+   * Returns the avatars the user can choose from.
+   */
+  getAvatarOptions(): Promise<RawAvatarOption[]> {
+    return this.http.sendRequest<null, RawAvatarOption[]>("GET", `/profile-menu/avatars`, null, { includePicnicHeaders: true });
+  }
+
+  /**
+   * Sets one of Picnic's avatars as the user's avatar.
+   * @param {string} imageId The `image_id`, from {@link getAvatarOptions}.
+   */
+  setAvatar(imageId: string): Promise<void> {
+    return this.http.sendRequest<SetAvatarInput, void>("PUT", `/profile-menu/avatar`, { type: "STANDARD_SELECTED", image_id: imageId }, { includePicnicHeaders: true });
+  }
+
+  /**
+   * Removes the user's avatar, which brings back the default one.
+   */
+  deleteAvatar(): Promise<void> {
+    return this.http.sendRequest<null, void>("DELETE", `/profile-menu/avatar`, null, { includePicnicHeaders: true });
+  }
+
+  /**
+   * Returns the weekly reminders to order. Without reminders, Picnic can answer with an empty
+   * body, which gives an empty list here.
+   */
+  async getReminders(): Promise<RawReminders> {
+    return (await this.http.sendRequest<null, RawReminders | undefined>("GET", `/reminders`, null, { includePicnicHeaders: true })) ?? { reminders: [] };
+  }
+
+  /**
+   * Replaces the weekly reminders to order. The app shows the reminder itself, so Picnic only
+   * keeps the setting.
+   * @param {Reminder[]} reminders The reminders; an empty list removes them.
+   */
+  setReminders(reminders: Reminder[]): Promise<void> {
+    return this.http.sendRequest<Reminder[], void>("PUT", `/reminders`, reminders, { includePicnicHeaders: true });
+  }
+
+  /**
+   * Returns the details that help the driver find an address, such as the floor and the intercom.
+   * @param {string} addressId The `address.id` of {@link getUser}.
+   */
+  getAddressSpecifications(addressId: string): Promise<RawAddressSpecification[]> {
+    return this.http.sendRequest<null, RawAddressSpecification[]>("GET", `/address-specifications/${encodeURIComponent(addressId)}`, null, { includePicnicHeaders: true });
+  }
+
+  /**
+   * Returns the names of the address details the user can fill in.
+   */
+  getAddressSpecificationFields(): Promise<string[]> {
+    return this.http.sendRequest<null, string[]>("GET", `/address-specifications/enabled-fields`, null, { includePicnicHeaders: true });
+  }
+
+  /**
+   * Returns whether the app asks the user to fill in the details of an address.
+   * @param {string} addressId The `address.id` of {@link getUser}.
+   */
+  getAddressSpecificationMetadata(addressId: string): Promise<{ show_prompt: boolean }> {
+    return this.http.sendRequest<null, { show_prompt: boolean }>("GET", `/address-specifications/${encodeURIComponent(addressId)}/metadata`, null, { includePicnicHeaders: true });
+  }
+
+  /**
+   * Saves the details of an address.
+   * @param {AddressSpecificationInput} specification The address and its details.
+   */
+  setAddressSpecification(specification: AddressSpecificationInput): Promise<void> {
+    return this.http.sendRequest<AddressSpecificationInput, void>("POST", `/address-specifications`, specification, { includePicnicHeaders: true });
+  }
+
+  /**
+   * Returns a gift campaign the user is in.
+   * @param {string} userCampaignId The id, from the deeplink or message that announces the gift.
+   */
+  getGiftCampaign(userCampaignId: string): Promise<unknown> {
+    return this.http.sendRequest<null, unknown>("GET", `/user-gift-campaigns/${encodeURIComponent(userCampaignId)}`, null, { includePicnicHeaders: true });
+  }
+
+  /**
+   * Chooses the gift of a campaign.
+   * @param {string} userCampaignId The id of the campaign.
+   * @param {string} articleId The id of the chosen gift.
+   */
+  selectGift(userCampaignId: string, articleId: string): Promise<void> {
+    return this.answerGiftCampaign({ user_campaign_id: userCampaignId, selected_article_id: articleId, status: "ACCEPTED" });
+  }
+
+  /**
+   * Turns down the gift of a campaign.
+   * @param {string} userCampaignId The id of the campaign.
+   */
+  rejectGift(userCampaignId: string): Promise<void> {
+    return this.answerGiftCampaign({ user_campaign_id: userCampaignId, status: "REJECTED" });
+  }
+
+  private answerGiftCampaign(body: SelectGiftInput): Promise<void> {
+    return this.http.sendRequest<SelectGiftInput, void>("POST", `/user-gift-campaigns/selection`, body, { includePicnicHeaders: true });
   }
 }

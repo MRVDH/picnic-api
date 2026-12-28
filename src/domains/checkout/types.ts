@@ -85,3 +85,24 @@ export type RawCheckoutStatus = {
 export type CancelCheckoutInput = {
   transaction_id: string;
 };
+
+/** The body of `POST /cart/checkout/current`. The app sends the order id as `transaction_id`. */
+export type CurrentCheckoutInput = {
+  transaction_id: string;
+};
+
+/** Options for {@link CheckoutService.completePayment}. */
+export type CompletePaymentOptions = {
+  orderId: string;
+  /** The `payment_id` that `initiatePayment` returned. */
+  paymentId: string;
+  /** The query string of the URL the payment provider returned to, without the `?`. */
+  queryString: string;
+};
+
+/** The body of `POST /cart/checkout/complete-payment`. */
+export type CompletePaymentInput = {
+  order_id: string;
+  payment_id: string;
+  query_string: string;
+};

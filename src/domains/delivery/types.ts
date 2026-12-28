@@ -261,3 +261,62 @@ export type RawParcel = {
   active: boolean;
   current_status: ParcelCurrentStatus;
 };
+
+// ─── Reporting a problem ──────────────────────────────────────────────────────
+
+/** The problems a user can report for an article. */
+export type RawArticleFeedbackClassifications = {
+  article_feedback_classifications: { id: string; label: string }[];
+};
+
+/** An article with a problem. */
+export type ArticleIssue = {
+  article_id: string;
+  quantity: number;
+  issue_type: "LOW_QUALITY" | "NOT_PRESENT";
+  /** The app sends the same value as `issue_type`. */
+  reason: "LOW_QUALITY" | "NOT_PRESENT";
+  /** Ids from `getArticleFeedbackClassifications`. */
+  article_feedback_classification_ids: string[];
+  feedback_comment: string | null;
+};
+
+/** A problem with a delivery. For one without articles, such as a late delivery, `articles` is empty. */
+export type DeliveryIssue = {
+  articles: ArticleIssue[];
+  text?: string;
+  /** What the user wants: "REPORT" and "FORCED_REPORT" only tell Picnic about the problem. */
+  desired_resolution?: "FREE_IN_BASKET" | "REFUND" | "REPORT" | "FORCED_REPORT";
+  /** Set when the whole delivery has the problem, not one article. */
+  reason?: "TOO_LATE" | "UNKNOWN" | "NONE" | null;
+};
+
+export type RawDeliveryFeedbackReport = {
+  report_id: string;
+  [key: string]: unknown;
+};
+
+/** A photo to upload. */
+export type ArticleImage = {
+  /** The photo, with its MIME type as the blob's `type`. */
+  data: Blob;
+  filename: string;
+};
+
+// ─── Tips ─────────────────────────────────────────────────────────────────────
+
+export type RawTipConfig = {
+  runner: { runner_first_name: string; runner_image_url: string };
+  config: {
+    tipping_allowed: boolean;
+    tip_amounts: number[];
+    tip_limits: { min: number; max: number };
+  };
+};
+
+/** The body of `POST /tips`. */
+export type SubmitTipInput = {
+  delivery_id: string;
+  value: number;
+  comment?: string;
+};

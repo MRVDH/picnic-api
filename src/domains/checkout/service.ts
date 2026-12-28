@@ -3,6 +3,9 @@ import type {
   CancelCheckoutInput,
   RawCheckoutConfirmation,
   CheckoutStartInput,
+  CompletePaymentInput,
+  CompletePaymentOptions,
+  CurrentCheckoutInput,
   RawCheckoutStartResult,
   RawCheckoutStatus,
   InitiatePaymentInput,
@@ -85,5 +88,23 @@ export class CheckoutService {
    */
   getOrderStatus(orderId: string): Promise<RawOrderStatus> {
     return this.http.sendRequest<null, RawOrderStatus>("GET", `/cart/checkout/order/${encodeURIComponent(orderId)}/status`);
+  }
+
+  /**
+   * Returns an order whose checkout is in progress, e.g. to show it again after the app was closed.
+   * @param {string} orderId The `order_id` that `startCheckout` returned.
+   */
+  getCurrentCheckout(orderId: string): Promise<RawCheckoutStartResult> {
+    return this.http.sendRequest<CurrentCheckoutInput, RawCheckoutStartResult>("POST", `/cart/checkout/current`, { transaction_id: orderId }, { includePicnicHeaders: true });
+  }
+
+  /**
+   * Tells Picnic how a payment ended, with the query string the payment provider added to the
+   * `app_return_url` of {@link initiatePayment}, and returns the order's status.
+   * @param {CompletePaymentOptions} options The order, the payment and the query string.
+   */
+  completePayment({ orderId, paymentId, queryString }: CompletePaymentOptions): Promise<RawOrderStatus> {
+    const body: CompletePaymentInput = { order_id: orderId, payment_id: paymentId, query_string: queryString };
+    return this.http.sendRequest<CompletePaymentInput, RawOrderStatus>("POST", `/cart/checkout/complete-payment`, body, { includePicnicHeaders: true });
   }
 }
