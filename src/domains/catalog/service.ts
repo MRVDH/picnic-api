@@ -1,3 +1,4 @@
+import crypto from "crypto";
 import type HttpClient from "../../http-client";
 import { ImageSize } from "../../types/common";
 import {
@@ -193,7 +194,9 @@ export class CatalogService {
     const page = loaded.payload;
     const actionId = await this.pages.findServerActionId(page, SEARCH_CONTENT_MODULE, "fetchSuggestions");
     if (!actionId) throw new Error("The search page has no fetchSuggestions action");
-    const suggestions = await this.pages.runServerAction(actionId, [query], page.version);
+    // The same arguments the app's suggestions component passes (search-page-content/suggestions/index.tsx):
+    // it makes both ids itself, a session id when the search bar gets focus and a search id per request.
+    const suggestions = await this.pages.runServerAction(actionId, [query, { searchId: crypto.randomUUID(), searchSessionId: crypto.randomUUID() }], page.version);
     return extractSuggestions(decodeRscValue(suggestions, suggestions.rows["0"]));
   }
 
