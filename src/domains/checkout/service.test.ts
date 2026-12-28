@@ -38,6 +38,16 @@ describe("CheckoutService", () => {
     expect(JSON.parse(mockFetch.mock.calls[0][1].body)).toEqual({ mts: 1, oos_article_ids: ["s1"], resolve_key: "age_verified" });
   });
 
+  it("should send the trimmed coupon code with the order id as transaction id", async () => {
+    const order = { order_id: "order-1", total_price: 900, coupon_code: { code: "WELKOM", valid: true, savings: 100 } };
+    mockFetch.mockResolvedValueOnce({ ok: true, body: {}, text: () => Promise.resolve(JSON.stringify(order)) });
+
+    expect(await checkout.setCouponCode("order-1", " WELKOM ")).toEqual(order);
+
+    expect(mockFetch.mock.calls[0][0]).toContain("/cart/checkout/set_coupon_code");
+    expect(JSON.parse(mockFetch.mock.calls[0][1].body)).toEqual({ transaction_id: "order-1", coupon_code: "WELKOM" });
+  });
+
   it("should send initiate payment request", async () => {
     mockFetch.mockResolvedValueOnce({
       ok: true,

@@ -8,6 +8,7 @@ import type {
   InitiatePaymentInput,
   RawInitiatePaymentResult,
   RawOrderStatus,
+  SetCouponCodeInput,
   StartCheckoutOptions,
 } from "./types";
 
@@ -31,6 +32,18 @@ export class CheckoutService {
       },
       { includePicnicHeaders: true },
     );
+  }
+
+  /**
+   * Sets a coupon code ("kortingscode") on an order whose checkout has started and returns the order
+   * with its new total. Call it between {@link startCheckout} and {@link initiatePayment}, as the app
+   * does. Check `coupon_code.valid` on the result: it says whether Picnic accepts the code.
+   * @param {string} orderId The `order_id` that `startCheckout` returned.
+   * @param {string} couponCode The code the user typed.
+   */
+  setCouponCode(orderId: string, couponCode: string): Promise<RawCheckoutStartResult> {
+    const body: SetCouponCodeInput = { transaction_id: orderId, coupon_code: couponCode.trim() };
+    return this.http.sendRequest<SetCouponCodeInput, RawCheckoutStartResult>("POST", `/cart/checkout/set_coupon_code`, body, { includePicnicHeaders: true });
   }
 
   /**

@@ -36,12 +36,29 @@ export type RawCheckoutStartResult = {
   transaction_expiry: string;
   delivery_slots: RawDeliverySlot[];
   deposit_breakdown: DepositBreakdown[];
+  /** The coupon code on the order, once one is set (see {@link CheckoutService.setCouponCode}). */
+  coupon_code?: RawCheckoutCoupon | null;
   address?: {
     street?: string;
     city?: string;
     postcode?: string;
     house_number?: number;
   };
+};
+
+/** A coupon code on an order. */
+export type RawCheckoutCoupon = {
+  code: string;
+  /** Whether Picnic accepts the code; the app shows the code and its savings only when it does. */
+  valid: boolean;
+  /** What the code takes off, in cents. */
+  savings?: number;
+};
+
+/** The body of `POST /cart/checkout/set_coupon_code`. The app sends the order id as `transaction_id`. */
+export type SetCouponCodeInput = {
+  transaction_id: string;
+  coupon_code: string;
 };
 
 export type InitiatePaymentInput = {
