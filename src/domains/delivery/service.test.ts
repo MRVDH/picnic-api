@@ -66,7 +66,7 @@ const issue: DeliveryIssue = {
 const { reason: _reason, ...issueWithoutReason } = issue;
 
 const cases: RequestCase<DeliveryService>[] = [
-  ["registerParcel", (s) => s.registerParcel("3SXXX0000000", "h1"), "POST", "/parcels/register", { barcode: "3SXXX0000000", handler_id: "h1" }],
+  ["registerParcel", (s) => s.registerParcel("3SXXX0000000", "DHL"), "POST", "/parcels/register", { barcode: "3SXXX0000000", handler_id: "DHL" }],
   ["getArticleFeedbackClassifications", (s) => s.getArticleFeedbackClassifications("s1"), "GET", "/article-feedback-classifications/article/s1", null],
   ["getIssueResolutionOptions", (s) => s.getIssueResolutionOptions("d1", issue), "POST", "/deliveries/d1/issue-resolution-options", issueWithoutReason],
   ["reportDeliveryIssue", (s) => s.reportDeliveryIssue("d1", issue), "POST", "/deliveries/d1/feedback", issue],
@@ -89,4 +89,10 @@ it("DeliveryService.uploadDeliveryIssueImages sends the photos as multipart, wit
   const image = (sent[0].body as FormData).get("images") as File;
   expect([image.name, image.type]).toEqual(["foto.jpg", "image/jpeg"]);
   expect(sent[0].headers.has("content-type")).toBe(false);
+});
+
+it.each(["/cart/checkout/tip/initiate_payment", "cart/checkout/tip/initiate_payment"])("initiateTipPayment posts Picnic's payment request to %s", async (uri) => {
+  const { http, sent } = recordingClient({ checkout_status: "OPEN", initiate_payment_uri: uri, initiate_payment_request: { order_id: "o1" } });
+  await new DeliveryService(http).initiateTipPayment("t1", "https://example.com/return");
+  expect(sent[1]).toEqual(expect.objectContaining({ method: "POST", path: "/cart/checkout/tip/initiate_payment", body: { order_id: "o1", app_return_url: "https://example.com/return" } }));
 });

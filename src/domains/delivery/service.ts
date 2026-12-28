@@ -2,8 +2,10 @@ import type HttpClient from "../../http-client";
 import {
   ArticleImage,
   DeliveryIssue,
+  DeliveryIssueResolution,
   RawArticleFeedbackClassifications,
   RawDeliveryFeedbackReport,
+  RawTipCheckout,
   RawTipConfig,
   SubmitTipInput,
   RawParcel,
@@ -17,6 +19,7 @@ import {
   DeliveryTracking,
 } from "./types";
 import { DeliveryStatus } from "../cart/types";
+import { RawInitiatePaymentResult } from "../checkout/types";
 import { extractDeliverySummaries } from "./summaries";
 import { combineDeliveryTracking, extractDelivery, extractDeliveryPosition, extractDeliveryRoute } from "./delivery";
 
@@ -111,7 +114,7 @@ export class DeliveryService {
   /**
    * Adds a parcel from another shop to the user's parcels.
    * @param {string} barcode The barcode on the parcel or its label.
-   * @param {string} handlerId The id of the carrier.
+   * @param {string} handlerId The carrier: "DHL" or "POST_NL".
    */
   registerParcel(barcode: string, handlerId: string): Promise<unknown> {
     return this.http.sendRequest<{ barcode: string; handler_id: string }, unknown>("POST", `/parcels/register`, { barcode, handler_id: handlerId }, { includePicnicHeaders: true });
@@ -127,13 +130,14 @@ export class DeliveryService {
 
   /**
    * Returns what Picnic offers for a problem with a delivery, such as a refund. This only looks up
-   * the options: report the problem with {@link reportDeliveryIssue}.
+   * the options: report the problem with {@link reportDeliveryIssue}. When there are none, the app
+   * reports it as "FORCED_REPORT".
    * @param {string} deliveryId The id of the delivery.
    * @param {DeliveryIssue} issue The problem.
    */
-  getIssueResolutionOptions(deliveryId: string, issue: DeliveryIssue): Promise<unknown[]> {
+  getIssueResolutionOptions(deliveryId: string, issue: DeliveryIssue): Promise<DeliveryIssueResolution[]> {
     const { articles, text, desired_resolution } = issue;
-    return this.http.sendRequest<DeliveryIssue, unknown[]>(
+    return this.http.sendRequest<DeliveryIssue, DeliveryIssueResolution[]>(
       "POST",
       `/deliveries/${encodeURIComponent(deliveryId)}/issue-resolution-options`,
       { text, desired_resolution, articles },
@@ -174,21 +178,35 @@ export class DeliveryService {
   }
 
   /**
-   * Creates a tip for the driver of a delivery. The tip is only paid after the user pays it:
-   * {@link getTipCheckout} has the details of that payment.
+   * Creates a tip for the driver of a delivery and returns its id. The tip is only paid after the
+   * user pays it: start that with {@link initiateTipPayment}.
    * @param {string} deliveryId The id of the delivery.
-   * @param {number} amount The amount, in the unit of `tip_amounts` in {@link getTipConfig}.
+   * @param {number} amount The amount in cents, within the limits of {@link getTipConfig}.
    * @param {string} [comment] A message for the driver.
    */
-  submitTip(deliveryId: string, amount: number, comment?: string): Promise<unknown> {
-    return this.http.sendRequest<SubmitTipInput, unknown>("POST", `/tips`, { delivery_id: deliveryId, value: amount, comment }, { includePicnicHeaders: true });
+  submitTip(deliveryId: string, amount: number, comment?: string): Promise<{ tip_id: string }> {
+    return this.http.sendRequest<SubmitTipInput, { tip_id: string }>("POST", `/tips`, { delivery_id: deliveryId, value: amount, comment }, { includePicnicHeaders: true });
   }
 
   /**
-   * Returns the payment details of a tip that {@link submitTip} created.
+   * Returns the payment of a tip that {@link submitTip} created. Its `checkout_status` says whether
+   * the tip is paid.
    * @param {string} tipId The id of the tip.
    */
-  getTipCheckout(tipId: string): Promise<unknown> {
-    return this.http.sendRequest<null, unknown>("GET", `/tips/${encodeURIComponent(tipId)}/payment/checkout`, null, { includePicnicHeaders: true });
+  getTipCheckout(tipId: string): Promise<RawTipCheckout> {
+    return this.http.sendRequest<null, RawTipCheckout>("GET", `/tips/${encodeURIComponent(tipId)}/payment/checkout`, null, { includePicnicHeaders: true });
+  }
+
+  /**
+   * Starts the payment of a tip and returns where to send the user, like
+   * `checkout.initiatePayment` does for an order. Follow it with {@link getTipCheckout}.
+   * @param {string} tipId The id of the tip.
+   * @param {string} appReturnUrl Where the payment provider sends the user afterwards.
+   */
+  async initiateTipPayment(tipId: string, appReturnUrl: string): Promise<RawInitiatePaymentResult> {
+    const checkout = await this.getTipCheckout(tipId);
+    const path = /^(https?:\/)?\//.test(checkout.initiate_payment_uri) ? checkout.initiate_payment_uri : `/${checkout.initiate_payment_uri}`;
+    const body = { ...checkout.initiate_payment_request, app_return_url: appReturnUrl };
+    return this.http.sendRequest<typeof body, RawInitiatePaymentResult>("POST", path, body, { includePicnicHeaders: true });
   }
 }

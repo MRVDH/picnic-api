@@ -154,7 +154,18 @@ export type PaymentOptionInput = {
 };
 
 export type RawDebts = {
-  delivery_debts: unknown[];
+  delivery_debts: RawDeliveryDebt[];
+};
+
+/** A delivery that still has to be paid. */
+export type RawDeliveryDebt = {
+  delivery_id: string;
+  delivery_date: string | number;
+  amount_in_cents: number;
+  /** The payments that failed. */
+  transactions_in_debt: { id: string; transaction_method: string }[];
+  /** Payments for the debt that Picnic is still waiting for. */
+  pending_transactions: unknown[];
 };
 
 /** The body of `POST /wallet/debts/payments`. */
@@ -165,5 +176,7 @@ export type DebtPaymentInput = {
 
 export type RawDebtPayment = {
   transaction_id: string;
+  /** The payment page to send the user to. */
+  redirect_url: string;
   [key: string]: unknown;
 };

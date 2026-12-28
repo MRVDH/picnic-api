@@ -281,12 +281,15 @@ export type ArticleIssue = {
   feedback_comment: string | null;
 };
 
+/** What the user can get for a problem: "REPORT" and "FORCED_REPORT" only tell Picnic about it. */
+export type DeliveryIssueResolution = "FREE_IN_BASKET" | "REFUND" | "REPORT" | "FORCED_REPORT";
+
 /** A problem with a delivery. For one without articles, such as a late delivery, `articles` is empty. */
 export type DeliveryIssue = {
   articles: ArticleIssue[];
   text?: string;
-  /** What the user wants: "REPORT" and "FORCED_REPORT" only tell Picnic about the problem. */
-  desired_resolution?: "FREE_IN_BASKET" | "REFUND" | "REPORT" | "FORCED_REPORT";
+  /** What the user wants, from `getIssueResolutionOptions`, or "FORCED_REPORT" when that is empty. */
+  desired_resolution?: DeliveryIssueResolution;
   /** Set when the whole delivery has the problem, not one article. */
   reason?: "TOO_LATE" | "UNKNOWN" | "NONE" | null;
 };
@@ -312,6 +315,16 @@ export type RawTipConfig = {
     tip_amounts: number[];
     tip_limits: { min: number; max: number };
   };
+};
+
+/** The payment of a tip. */
+export type RawTipCheckout = {
+  /** "FINISHED" once the tip is paid. */
+  checkout_status: "FINISHED" | (string & {});
+  /** Where and with which body the payment starts; {@link DeliveryService.initiateTipPayment} uses them. */
+  initiate_payment_uri: string;
+  initiate_payment_request: Record<string, unknown>;
+  [key: string]: unknown;
 };
 
 /** The body of `POST /tips`. */

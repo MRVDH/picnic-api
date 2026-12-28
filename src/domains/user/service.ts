@@ -123,7 +123,8 @@ export class UserService {
   }
 
   /**
-   * Returns the weekly reminders to order. Without reminders, Picnic can answer with an empty
+   * Returns the weekly reminders to order. Picnic keeps them per device (the client's `deviceId`),
+   * so this doesn't return the ones set on the user's phone. Without reminders, Picnic can answer with an empty
    * body, which gives an empty list here.
    */
   async getReminders(): Promise<RawReminders> {
@@ -131,8 +132,8 @@ export class UserService {
   }
 
   /**
-   * Replaces the weekly reminders to order. The app shows the reminder itself, so Picnic only
-   * keeps the setting.
+   * Replaces the weekly reminders to order of this device (see {@link getReminders}). The app shows
+   * the reminder itself, so Picnic only keeps the setting.
    * @param {Reminder[]} reminders The reminders; an empty list removes them.
    */
   setReminders(reminders: Reminder[]): Promise<void> {
