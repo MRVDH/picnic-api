@@ -135,6 +135,7 @@ describe("extractCmfPage", () => {
             label: { title: "1100+ producten", backgroundColor: "YELLOW2", textColor: "BLACK" },
           },
           { id: "l2", type: "list-item", title: "Onze", image: "img-l2", deeplink: "app.picnic://store/page;id=theme", laurelLeaf: { text: "Versmarkt" } },
+          { id: "l3", type: "list-item", title: "", image: "img-l3", presentation: "CARD", deeplink: "app.picnic://store/page;id=store", laurelLeaf: { text: "Versmarkt" } },
         ],
       }),
       resolvedEffect(3, { effect_template_name: "DIVIDER" }),
@@ -161,9 +162,11 @@ describe("extractCmfPage", () => {
                   deeplink: "app.picnic://store/page;id=promo-page-root",
                   label: { text: "1100+ producten", backgroundColor: "YELLOW2", textColor: "BLACK" },
                   laurel: null,
+                  isCard: false,
                 },
               },
-              { type: "link", link: { id: "l2", title: "Onze", imageId: "img-l2", deeplink: "app.picnic://store/page;id=theme", label: null, laurel: "Versmarkt" } },
+              { type: "link", link: { id: "l2", title: "Onze", imageId: "img-l2", deeplink: "app.picnic://store/page;id=theme", label: null, laurel: "Versmarkt", isCard: false } },
+              { type: "link", link: { id: "l3", title: "", imageId: "img-l3", deeplink: "app.picnic://store/page;id=store", label: null, laurel: "Versmarkt", isCard: true } },
             ],
           },
           { type: "divider" },
@@ -253,8 +256,9 @@ describe("extractCmfPage", () => {
       resolvedEffect(1, {
         id: "stores",
         effect_template_name: "LAYOUT_TAB_CONTAINER",
+        style: "segmented",
         tabs: [
-          { id: "supermarket", title: "Supermarkt" },
+          { id: "supermarket", title: "Supermarkt", icon: { type: "ICON", iconKey: "familyStoresSupermarket" } },
           { id: "freshmarket", title: "Versmarkt" },
         ],
       }),
@@ -267,9 +271,10 @@ describe("extractCmfPage", () => {
 
     const page = extractCmfPage(content);
 
+    expect(page?.tabStyle).toBe("segmented");
     expect(page?.tabs).toEqual([
-      { id: "supermarket", title: "Supermarkt" },
-      { id: "freshmarket", title: "Versmarkt" },
+      { id: "supermarket", title: "Supermarkt", iconKey: "familyStoresSupermarket" },
+      { id: "freshmarket", title: "Versmarkt", iconKey: null },
     ]);
     expect(page?.sections).toMatchObject([
       { id: "intro", tabId: null },

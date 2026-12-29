@@ -22,17 +22,20 @@ import { extractFusionSearchResults, extractSearchResults, extractSuggestions } 
 import type { RscPage } from "../../pages/rsc-payload";
 import { extractProductDetails, extractRscProductDetails, productDetailsPageId } from "./product";
 import type { PageClient } from "../../pages/page-client";
-import { decodeRscValue, findRscElementProps } from "../../pages/rsc";
+import { decodeRscValue, findRscElementProps, parseRscPageContent } from "../../pages/rsc";
 import { extractCategoryProducts, extractCategoryTree, extractSubcategories } from "./categories";
 import { extractProductPage } from "./product-page";
 import { extractCmfPage } from "../app/cmf-page";
+import type { CmfPage } from "../app/types";
 import { findCheaperAlternatives } from "./comparison-price";
 
+/** The page of the app's search tab. */
+const SEARCH_PAGE_ID = "search-page-root";
 /** The search page component that holds the search parameters (search id, session id). */
 const SEARCH_PARAMS_MODULE = "search-page-params/search-page-params-provider.tsx";
 /** The search page component that loads the results with the `fetchSearchResults` action. */
 const SEARCH_RESULTS_MODULE = "search-page-content/results/index.tsx";
-/** The search page component that loads the suggestions with the `fetchSuggestions` action. */
+/** The search page component that loads the suggestions (`fetchSuggestions`) and what the page shows before a search (`fetchSearchLanding`). */
 const SEARCH_CONTENT_MODULE = "search-page-content/index.tsx";
 
 export class CatalogService {
@@ -176,6 +179,27 @@ export class CatalogService {
     const root = decodeRscValue(results, results.rows["0"]);
     if (!Array.isArray(root) || root[0] !== "$") throw new Error("Unexpected fetchSearchResults response");
     return extractSearchResults((root[3] ?? {}) as Record<string, unknown>);
+  }
+
+  /**
+   * Returns what the app's search tab shows before a search: the shortcuts ("Snel naar") and the
+   * stores ("Alle winkels"). The app loads it with the `fetchSearchLanding` server action of the
+   * search page (`search-page-root`).
+   * @returns The landing as a {@link CmfPage}, or `null` for accounts whose search tab has no such
+   * landing; those see the category tree (`getCategories`).
+   */
+  async getSearchLanding(): Promise<CmfPage | null> {
+    const loaded = await this.pages.load(SEARCH_PAGE_ID);
+    if (loaded.format === "fusion") return null;
+
+    const page = loaded.payload;
+    const actionId = await this.pages.findServerActionId(page, SEARCH_CONTENT_MODULE, "fetchSearchLanding");
+    if (!actionId) return null;
+    // The app passes the page context, which the search tab doesn't have.
+    const landing = await this.pages.runServerAction(actionId, [null], page.version);
+    // The theme colors are in the page, not in the action's response.
+    const { tokens } = parseRscPageContent(SEARCH_PAGE_ID, page);
+    return extractCmfPage({ ...parseRscPageContent(SEARCH_PAGE_ID, landing), tokens });
   }
 
   /**

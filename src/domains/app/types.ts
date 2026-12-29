@@ -258,12 +258,19 @@ export type CmfPage = {
   tokens: Record<string, string>;
   /** The tabs the app divides the sections over, with the first one open; empty when the page has no tabs. */
   tabs: CmfTab[];
+  /** How the app shows the tabs: "segmented" is an underlined tab bar with icons, "pill" a row of pills. */
+  tabStyle: "segmented" | "pill";
   /** The sections of all tabs; a section's `tabId` has the tab it is in. */
   sections: CmfSection[];
 };
 
 /** A tab of a CMF page, e.g. "Supermarkt" and "Versmarkt" on the home page. */
-export type CmfTab = { id: string; title: string };
+export type CmfTab = {
+  id: string;
+  title: string;
+  /** The key of the tab's icon, e.g. `familyStoresSupermarket`, or `null`. The app bundles these icons; Picnic doesn't serve them as images. */
+  iconKey: string | null;
+};
 
 /** A section of a CMF page: an optional title and the blocks below it. */
 export type CmfSection = {
@@ -381,6 +388,7 @@ export type CmfCard = {
 /** A row with an image that opens a page, e.g. "Alle acties" under "Snel naar". */
 export type CmfLink = {
   id: string;
+  /** The title; empty when the row shows only its `laurel` word. */
   title: string;
   imageId: string | null;
   deeplink: string | null;
@@ -388,6 +396,8 @@ export type CmfLink = {
   label: { text: string; backgroundColor: string | null; textColor: string | null } | null;
   /** A word after the title between laurel leaves, e.g. "Versmarkt", or `null`. */
   laurel: string | null;
+  /** Whether the app shows a compact card instead of a row: without a chevron, and with the label in place of the title. */
+  isCard: boolean;
 };
 
 /** A tile at the end of a row that opens the full list, e.g. "Bekijk alles". */

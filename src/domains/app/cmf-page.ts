@@ -19,13 +19,18 @@ export type CmfLaidOutSection = { layout: CmfLayout | null; section: CmfSection 
 /** Reads a CMF page into its tabs and sections (see {@link readCmfSections}), or returns `null` when the content isn't a CMF page. */
 export function extractCmfPage(content: RscPageContent): CmfPage | null {
   if (!isCmfPage(content)) return null;
-  return { pageId: content.pageId, tokens: content.tokens, tabs: readTabs(content), sections: readCmfSections(content).map(({ section }) => section) };
+  return { pageId: content.pageId, tokens: content.tokens, tabs: readTabs(content), tabStyle: readTabStyle(content), sections: readCmfSections(content).map(({ section }) => section) };
 }
 
 function readTabs(content: RscPageContent): CmfTab[] {
   return collectCmfEffects(content)
     .flatMap(({ component }) => tabsOf(component))
-    .map((tab) => ({ id: asString(tab.id) ?? "", title: asString(tab.title) ?? "" }));
+    .map((tab) => ({ id: asString(tab.id) ?? "", title: asString(tab.title) ?? "", iconKey: asString(recordOf(tab.icon).iconKey) }));
+}
+
+/** The app falls back to pills for a tab container without a known style. */
+function readTabStyle(content: RscPageContent): CmfPage["tabStyle"] {
+  return collectCmfEffects(content).some(({ component }) => tabsOf(component).length > 0 && component.style === "segmented") ? "segmented" : "pill";
 }
 
 /**
@@ -187,17 +192,19 @@ function readAspectRatio(ratio: string | null): number | null {
 }
 
 function readLink(item: RawRecord): CmfLink | null {
-  const title = asString(item.title);
-  if (!title) return null;
+  const title = asString(item.title) ?? "";
+  const laurel = asString(recordOf(item.laurelLeaf).text);
+  if (!title && !laurel) return null;
   const label = recordOf(item.label);
   const labelText = asString(label.title);
   return {
-    id: asString(item.id) ?? title,
+    id: asString(item.id) ?? (title || laurel || ""),
     title,
     imageId: asString(item.image),
     deeplink: asString(item.deeplink) ?? deeplinkOf(item, "rowPress"),
     label: labelText ? { text: labelText, backgroundColor: asString(label.backgroundColor), textColor: asString(label.textColor) } : null,
-    laurel: asString(recordOf(item.laurelLeaf).text),
+    laurel,
+    isCard: item.presentation === "CARD",
   };
 }
 
