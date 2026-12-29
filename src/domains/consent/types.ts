@@ -54,3 +54,16 @@ export type SetGeneralConsentsInput = {
   consent_declarations: ConsentDeclaration[];
   general_consent: boolean;
 };
+
+/** The body of `POST /public-api/consents/find`. */
+export type FindConsentsInput = {
+  consent_topics: ConsentTopic[];
+  strategy: ConsentTopicsStrategy;
+  opt_in_token: string;
+};
+
+/** The body of `POST /public-api/consents`. */
+export type SetConsentsWithTokenInput = {
+  consent_declarations: ConsentDeclaration[];
+  opt_in_token: string;
+};

@@ -42,3 +42,44 @@ export type VerifyPhoneNumberInput = {
   otp: string;
   phone_number: string;
 };
+
+export type ResetPasswordInput = {
+  new_secret: string;
+  token: string;
+};
+
+/** Options for {@link AuthService.changeEmail}. */
+export type ChangeEmailOptions = {
+  /** The current email address. */
+  email: string;
+  newEmail: string;
+  password: string;
+};
+
+export type ChangeEmailInput = {
+  email: string;
+  new_email: string;
+  secret: string;
+};
+
+export type GeneratePhoneNumberResetInput = {
+  phone_number: string;
+  token: string;
+  client_id: number;
+  client_version: string;
+};
+
+/** Options for {@link AuthService.verifyPhoneNumberReset}. */
+export type VerifyPhoneNumberResetOptions = {
+  /** The token in the link the user got. */
+  token: string;
+  phoneNumber: string;
+  /** The code sent to the phone number. */
+  code: string;
+};
+
+export type VerifyPhoneNumberResetInput = GeneratePhoneNumberResetInput & {
+  device_id: string;
+  device_name: string;
+  otp: string;
+};

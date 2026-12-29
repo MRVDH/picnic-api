@@ -131,3 +131,52 @@ export type WalletTransaction = {
   returnedDepositTotal: number;
   paymentMethod: { displayName: string; account: string | null; iconUrl: string | null } | null;
 };
+
+/** The status of a wallet transaction (`GET /wallet/transactions/{id}/summary`). */
+export type RawWalletTransactionStatus = {
+  id: string;
+  status: string;
+  transaction_method: string;
+};
+
+// ─── Payment options and debts ────────────────────────────────────────────────
+
+/** A payment method to store. */
+export type PaymentOptionInput = {
+  /** E.g. "IDEAL", "DIRECT_DEBIT", "WERO" or "PAY_BY_BANK". */
+  payment_method: string;
+  /** The `brand` of one of the method's `brands`, for methods that have them. */
+  selected_brand?: string;
+  /** The account to debit, for "DIRECT_DEBIT". */
+  iban?: string;
+  /** Whether the user agreed to the mandate, for "DIRECT_DEBIT". */
+  direct_debit_agreed?: boolean;
+};
+
+export type RawDebts = {
+  delivery_debts: RawDeliveryDebt[];
+};
+
+/** A delivery that still has to be paid. */
+export type RawDeliveryDebt = {
+  delivery_id: string;
+  delivery_date: string | number;
+  amount_in_cents: number;
+  /** The payments that failed. */
+  transactions_in_debt: { id: string; transaction_method: string }[];
+  /** Payments for the debt that Picnic is still waiting for. */
+  pending_transactions: unknown[];
+};
+
+/** The body of `POST /wallet/debts/payments`. */
+export type DebtPaymentInput = {
+  delivery_id: string;
+  return_url: string;
+};
+
+export type RawDebtPayment = {
+  transaction_id: string;
+  /** The payment page to send the user to. */
+  redirect_url: string;
+  [key: string]: unknown;
+};

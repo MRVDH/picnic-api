@@ -261,3 +261,75 @@ export type RawParcel = {
   active: boolean;
   current_status: ParcelCurrentStatus;
 };
+
+// ─── Reporting a problem ──────────────────────────────────────────────────────
+
+/** The problems a user can report for an article. */
+export type RawArticleFeedbackClassifications = {
+  article_feedback_classifications: { id: string; label: string }[];
+};
+
+/** An article with a problem. */
+export type ArticleIssue = {
+  article_id: string;
+  quantity: number;
+  issue_type: "LOW_QUALITY" | "NOT_PRESENT";
+  /** The app sends the same value as `issue_type`. */
+  reason: "LOW_QUALITY" | "NOT_PRESENT";
+  /** Ids from `getArticleFeedbackClassifications`. */
+  article_feedback_classification_ids: string[];
+  feedback_comment: string | null;
+};
+
+/** What the user can get for a problem: "REPORT" and "FORCED_REPORT" only tell Picnic about it. */
+export type DeliveryIssueResolution = "FREE_IN_BASKET" | "REFUND" | "REPORT" | "FORCED_REPORT";
+
+/** A problem with a delivery. For one without articles, such as a late delivery, `articles` is empty. */
+export type DeliveryIssue = {
+  articles: ArticleIssue[];
+  text?: string;
+  /** What the user wants, from `getIssueResolutionOptions`, or "FORCED_REPORT" when that is empty. */
+  desired_resolution?: DeliveryIssueResolution;
+  /** Set when the whole delivery has the problem, not one article. */
+  reason?: "TOO_LATE" | "UNKNOWN" | "NONE" | null;
+};
+
+export type RawDeliveryFeedbackReport = {
+  report_id: string;
+  [key: string]: unknown;
+};
+
+/** A photo to upload. */
+export type ArticleImage = {
+  /** The photo, with its MIME type as the blob's `type`. */
+  data: Blob;
+  filename: string;
+};
+
+// ─── Tips ─────────────────────────────────────────────────────────────────────
+
+export type RawTipConfig = {
+  runner: { runner_first_name: string; runner_image_url: string };
+  config: {
+    tipping_allowed: boolean;
+    tip_amounts: number[];
+    tip_limits: { min: number; max: number };
+  };
+};
+
+/** The payment of a tip. */
+export type RawTipCheckout = {
+  /** "FINISHED" once the tip is paid. */
+  checkout_status: "FINISHED" | (string & {});
+  /** Where and with which body the payment starts; {@link DeliveryService.initiateTipPayment} uses them. */
+  initiate_payment_uri: string;
+  initiate_payment_request: Record<string, unknown>;
+  [key: string]: unknown;
+};
+
+/** The body of `POST /tips`. */
+export type SubmitTipInput = {
+  delivery_id: string;
+  value: number;
+  comment?: string;
+};

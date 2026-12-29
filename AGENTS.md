@@ -93,7 +93,7 @@ type RequestOptions = {
 
 Most routes the app calls need the Picnic headers: pass `{ includePicnicHeaders: true }`. `sendRequestWithHeaders` takes the same arguments and also returns the response headers, for routes where the app reads one (the auth key after a login, `X-Page-Version` for RSC pages).
 
-Objects passed as `data` are sent as JSON. To send raw bytes (for example the recipe image upload), pass a `Blob`, `ArrayBuffer` or `Uint8Array` as `data` and the MIME type as `contentType`. Always go through `sendRequest` or `sendRequestWithHeaders`; do not call `fetch` directly from a service. Pages go through the `PageClient` (see Route Types).
+Objects passed as `data` are sent as JSON. To send raw bytes (for example the recipe image upload), pass a `Blob`, `ArrayBuffer` or `Uint8Array` as `data` and the MIME type as `contentType`; for a multipart upload, pass a `FormData`. Always go through `sendRequest` or `sendRequestWithHeaders`; do not call `fetch` directly from a service. Pages go through the `PageClient` (see Route Types).
 
 ## Searching the Decompiled App
 

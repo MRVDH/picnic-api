@@ -64,7 +64,8 @@ export default class HttpClient {
    * requests they don't cover.
    *
    * Objects passed as `data` are sent as JSON. A `Blob`, `ArrayBuffer` or typed array
-   * (e.g. `Uint8Array`) is sent as-is, with `Content-Type` set to `options.contentType`.
+   * (e.g. `Uint8Array`) is sent as-is, with `Content-Type` set to `options.contentType`, and a
+   * `FormData` as a multipart body.
    * Responses served as a React Server Components payload (`text/x-component`) are returned as
    * the raw text instead of being parsed as JSON. An error status throws a `PicnicApiError` with
    * the status and Picnic's error code, or a `CheckoutIssueError` when the cart can't be checked out.
@@ -100,7 +101,7 @@ export default class HttpClient {
 
   /** Sends the request and throws for non-2xx responses; the body is left unread. */
   private async fetchResponse<TRequestData>(method: "GET" | "POST" | "PUT" | "DELETE", path: string, data: TRequestData | null, options: RequestOptions): Promise<Response> {
-    const isRawBody = data instanceof Blob || data instanceof ArrayBuffer || ArrayBuffer.isView(data);
+    const isRawBody = data instanceof FormData || data instanceof Blob || data instanceof ArrayBuffer || ArrayBuffer.isView(data);
 
     // `path` may be an absolute URL (e.g. product images are served outside the API path), in
     // which case it is used as-is rather than prefixed.
@@ -117,6 +118,9 @@ export default class HttpClient {
     });
 
     const body: RequestInit["body"] = data === null ? null : isRawBody ? (data as unknown as NonNullable<RequestInit["body"]>) : JSON.stringify(data);
+
+    // fetch sets the multipart Content-Type itself, because it has the boundary.
+    if (data instanceof FormData) headers.delete("Content-Type");
 
     const response = await fetch(requestUrl, {
       method,

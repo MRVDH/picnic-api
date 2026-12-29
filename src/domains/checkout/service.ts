@@ -3,11 +3,15 @@ import type {
   CancelCheckoutInput,
   RawCheckoutConfirmation,
   CheckoutStartInput,
+  CompletePaymentInput,
+  CompletePaymentOptions,
+  CurrentCheckoutInput,
   RawCheckoutStartResult,
   RawCheckoutStatus,
   InitiatePaymentInput,
   RawInitiatePaymentResult,
   RawOrderStatus,
+  SetCouponCodeInput,
   StartCheckoutOptions,
 } from "./types";
 
@@ -31,6 +35,18 @@ export class CheckoutService {
       },
       { includePicnicHeaders: true },
     );
+  }
+
+  /**
+   * Sets a coupon code ("kortingscode") on an order whose checkout has started and returns the order
+   * with its new total. Call it between {@link startCheckout} and {@link initiatePayment}, as the app
+   * does. Check `coupon_code.valid` on the result: it says whether Picnic accepts the code.
+   * @param {string} orderId The `order_id` that `startCheckout` returned.
+   * @param {string} couponCode The code the user typed.
+   */
+  setCouponCode(orderId: string, couponCode: string): Promise<RawCheckoutStartResult> {
+    const body: SetCouponCodeInput = { transaction_id: orderId, coupon_code: couponCode.trim() };
+    return this.http.sendRequest<SetCouponCodeInput, RawCheckoutStartResult>("POST", `/cart/checkout/set_coupon_code`, body, { includePicnicHeaders: true });
   }
 
   /**
@@ -72,5 +88,23 @@ export class CheckoutService {
    */
   getOrderStatus(orderId: string): Promise<RawOrderStatus> {
     return this.http.sendRequest<null, RawOrderStatus>("GET", `/cart/checkout/order/${encodeURIComponent(orderId)}/status`);
+  }
+
+  /**
+   * Returns an order whose checkout is in progress, e.g. to show it again after the app was closed.
+   * @param {string} orderId The `order_id` that `startCheckout` returned.
+   */
+  getCurrentCheckout(orderId: string): Promise<RawCheckoutStartResult> {
+    return this.http.sendRequest<CurrentCheckoutInput, RawCheckoutStartResult>("POST", `/cart/checkout/current`, { transaction_id: orderId }, { includePicnicHeaders: true });
+  }
+
+  /**
+   * Tells Picnic how a payment ended, with the query string the payment provider added to the
+   * `app_return_url` of {@link initiatePayment}, and returns the order's status.
+   * @param {CompletePaymentOptions} options The order, the payment and the query string.
+   */
+  completePayment({ orderId, paymentId, queryString }: CompletePaymentOptions): Promise<RawOrderStatus> {
+    const body: CompletePaymentInput = { order_id: orderId, payment_id: paymentId, query_string: queryString };
+    return this.http.sendRequest<CompletePaymentInput, RawOrderStatus>("POST", `/cart/checkout/complete-payment`, body, { includePicnicHeaders: true });
   }
 }

@@ -1,3 +1,4 @@
+import { recordingClient } from "../request.fixtures";
 import { CheckoutService } from "./service";
 import HttpClient from "../../http-client";
 
@@ -36,6 +37,16 @@ describe("CheckoutService", () => {
     await checkout.startCheckout({ mts: 1, resolveKey: "age_verified", outOfStockArticleIds: ["s1"] });
 
     expect(JSON.parse(mockFetch.mock.calls[0][1].body)).toEqual({ mts: 1, oos_article_ids: ["s1"], resolve_key: "age_verified" });
+  });
+
+  it("should send the trimmed coupon code with the order id as transaction id", async () => {
+    const order = { order_id: "order-1", total_price: 900, coupon_code: { code: "WELKOM", valid: true, savings: 100 } };
+    mockFetch.mockResolvedValueOnce({ ok: true, body: {}, text: () => Promise.resolve(JSON.stringify(order)) });
+
+    expect(await checkout.setCouponCode("order-1", " WELKOM ")).toEqual(order);
+
+    expect(mockFetch.mock.calls[0][0]).toContain("/cart/checkout/set_coupon_code");
+    expect(JSON.parse(mockFetch.mock.calls[0][1].body)).toEqual({ transaction_id: "order-1", coupon_code: "WELKOM" });
   });
 
   it("should send initiate payment request", async () => {
@@ -89,5 +100,17 @@ describe("CheckoutService", () => {
       name: "CheckoutIssueError",
       resolveKey: "age_verified",
     });
+  });
+});
+
+describe("CheckoutService - continuing a checkout", () => {
+  it("fetches the current checkout and completes a payment", async () => {
+    const { http, sent } = recordingClient({});
+    const service = new CheckoutService(http);
+    await service.getCurrentCheckout("order-1");
+    await service.completePayment({ orderId: "order-1", paymentId: "pay-1", queryString: "status=ok" });
+
+    expect(sent[0]).toMatchObject({ method: "POST", path: "/cart/checkout/current", body: { transaction_id: "order-1" } });
+    expect(sent[1]).toMatchObject({ method: "POST", path: "/cart/checkout/complete-payment", body: { order_id: "order-1", payment_id: "pay-1", query_string: "status=ok" } });
   });
 });

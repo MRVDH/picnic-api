@@ -28,7 +28,7 @@ export class AppService {
    * Pages known to be RSC: `home_page_root`, `category-tree-root`, `subcategory-page?category_id=<id>`,
    * `category-product-overview?category_id=<id>`, `promotion-category-page?category_id=<id>`,
    * `profile-root`, `promo-page-root`, `promo-group-deep-dive?promo_group_id=<id>`,
-   * `search-page-results?search_term=<term>`, `search-page-index`, `meals-page-root`,
+   * `search-page-results?search_term=<term>`, `search-page-root`, `search-page-index`, `meals-page-root`,
    * `meals-category-page`, `meals-category-group-page`, `purchases-page-root`,
    * `purchased-deep-dive-page`, `basket-recommendations-root`,
    * `unavailability-replacements-page-root`, `product-details-page-root?id=<selling_unit_id>`,

@@ -46,6 +46,42 @@ describe("CatalogService.getSearchResults", () => {
   });
 });
 
+describe("CatalogService.getSearchLanding", () => {
+  it("runs the fetchSearchLanding action of the search tab and reads its sections", async () => {
+    const rsc = fakeRsc();
+    rsc.findServerActionId.mockResolvedValue("act_fetchSearchLanding_1");
+    const theme = '9:I["./theme-provider.tsx",["c"],"T"]\n0:["$","$L9",null,{"theme":{"tokenRegistry":{},"legacyColors":{"YELLOW2":"#FFE16B"}}}]';
+    rsc.load.mockResolvedValue({ format: "rsc", pageId: "search-page-root", payload: { ...parseRscPayload(theme), version: "v1" } });
+    const effects = [
+      { type: "RESOLVED", componentIndex: 0, rootIndex: 0, component: { id: "stores_title", type: "section-title", title: "Alle winkels" } },
+      { type: "RESOLVED", componentIndex: 1, rootIndex: 0, component: { id: "stores", effect_template_name: "LIST", items: [{ id: "store-meals", type: "list-item", title: "Recepten" }] } },
+    ];
+    rsc.runServerAction.mockResolvedValue(
+      parseRscPayload(
+        [
+          '1:I["./streaming-data-collector.tsx",["c"],"C"]',
+          '2:I["./cmf-effect-chunk-list.tsx",["c"],"L"]',
+          `0:["$","$L1",null,{"index":0,"data":${JSON.stringify(effects)},"children":["$","$L2",null,{}]}]`,
+        ].join("\n"),
+      ),
+    );
+    const catalog = new CatalogService(new HttpClient(), rsc as unknown as PageClient);
+
+    const landing = await catalog.getSearchLanding();
+
+    expect(rsc.load).toHaveBeenCalledWith("search-page-root");
+    expect(rsc.runServerAction).toHaveBeenCalledWith("act_fetchSearchLanding_1", [null], "v1");
+    expect(landing?.tokens).toEqual({ YELLOW2: "#FFE16B" });
+    expect(landing?.sections).toMatchObject([{ title: { text: "Alle winkels" }, blocks: [{ type: "list", items: [{ type: "link", link: { id: "store-meals", title: "Recepten" } }] }] }]);
+  });
+
+  it("returns null when the search page has no landing action", async () => {
+    const rsc = fakeRsc();
+    rsc.findServerActionId.mockResolvedValue(null);
+    expect(await new CatalogService(new HttpClient(), rsc as unknown as PageClient).getSearchLanding()).toBeNull();
+  });
+});
+
 describe("CatalogService.getSuggestions", () => {
   const uuid = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/;
   const suggestion = (text: string, origin: string) => ({ suggestion: text, origin, rank: 1, searchQuery: "melk" });
