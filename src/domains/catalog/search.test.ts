@@ -268,15 +268,15 @@ describe("extractFusionSearchResults", () => {
 describe("readSellableTile", () => {
   const tile = (extra: Record<string, unknown>) => ({ type: "sellable", id: "s1", title: { title: "Bier" }, price: { priceValue: 1 }, numberOfOrders: 12, ...extra });
 
-  it("reads the quantity of the last order from rebuyCount, shown as a REBUY_COUNT label when it is more than 1", () => {
+  it("reads rebuyCount, which the app shows as a REBUY_COUNT label when it is more than 1", () => {
     expect(readSellableTile(tile({ rebuyCount: 3, labels: { topLeft: [{ type: "REBUY_COUNT", count: 3 }] } }))).toMatchObject({
       numberOfOrders: 12,
-      lastOrderQuantity: 3,
+      rebuyCount: 3,
       labels: [{ position: "topLeft", type: "REBUY_COUNT", text: null }],
     });
   });
 
-  it("leaves out the quantity of the last order when the tile has none", () => {
-    expect(readSellableTile(tile({}))).not.toHaveProperty("lastOrderQuantity");
+  it("leaves out rebuyCount when the tile has none", () => {
+    expect(readSellableTile(tile({}))).not.toHaveProperty("rebuyCount");
   });
 });

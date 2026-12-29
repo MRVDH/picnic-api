@@ -138,11 +138,11 @@ export type ProductTile = {
    */
   numberOfOrders: number | null;
   /**
-   * How many of the product were in the customer's last order of it (Picnic's `rebuyCount`). The app
-   * shows it on the tile's image (a `REBUY_COUNT` label) when it is more than 1. Picnic sends 1 for
-   * products the customer never ordered, so 1 doesn't mean it was ordered. Absent on Fusion tiles.
+   * How many the app adds to the cart on the first tap (Picnic's `rebuyCount`). When it is more than 1,
+   * the app shows it on the tile (a `REBUY_COUNT` label) while the product isn't in the cart. Picnic
+   * sends 1 for products the customer never ordered. Absent on Fusion tiles.
    */
-  lastOrderQuantity?: number;
+  rebuyCount?: number;
   /** The deposit in cents, e.g. 60 for a pack of six bottles; absent when the product has none. */
   deposit?: number;
 };
